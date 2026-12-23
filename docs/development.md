@@ -11,7 +11,9 @@ For installing and using the panel, see the [README](../README.md) and
 One panel and one helper, with two hosts. Everything the panel needs from the app
 it serves is in `window.CameoHost`: `cep/js/host-illustrator.js` inside
 Illustrator, `vectorcraft/host-web.js` in a browser for VectorCraft. Both give
-`main.js` the same geometry payload.
+`main.js` the same geometry payload, and somewhere to keep its remembered
+settings: the panel's `localStorage` in Illustrator, and a small JSON file written
+by the helper for VectorCraft, whose page changes address on every run.
 
 ### Illustrator
 
