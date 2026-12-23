@@ -9,6 +9,15 @@ alters **what bytes reach the machine**.
 
 ## [Unreleased]
 
+### Added
+
+- **VectorCraft support.** The same panel, served to your browser by a helper
+  that listens only on this computer, reading the open drawing from VectorCraft
+  0.26 or newer. It ships as its own download,
+  `cameo-vectorcraft-<version>.zip`. The Illustrator extension opens no ports and
+  behaves as before. *Changes what reaches the machine: nothing for
+  Illustrator.*
+
 ### Fixed
 
 - **Art parked outside the artboard was being cut.** With nothing selected, the

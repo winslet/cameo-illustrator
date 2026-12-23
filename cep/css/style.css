@@ -327,3 +327,16 @@ body.theme-light input[type="number"],
 body.theme-light select { background: #fff; }
 body.theme-light button { background: #e2e2e2; }
 body.theme-light .progress { background: #ddd; }
+
+/* -- in a browser tab (VectorCraft) ------------------------------------- */
+
+/* Set only by vectorcraft/host-web.js: the panel is drawn for a narrow dock. */
+body.web-host { color-scheme: dark; }
+body.web-host.theme-light { color-scheme: light; }
+body.web-host #app {
+  max-width: 420px;
+  margin: 0 auto;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+body.web-host .overlay-inner { max-width: 720px; }

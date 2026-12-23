@@ -76,6 +76,9 @@ jobs:
       - name: Helper self-test
         run: PYTHONPATH=helper python -m cameo_helper --selftest
 
+      - name: VectorCraft server loads
+        run: PYTHONPATH=helper python -m cameo_helper.web --check
+
       - name: Exercise the cut pipeline
         run: |
           PYTHONPATH=helper python - <<'PY'
@@ -179,6 +182,22 @@ jobs:
           path: dist/*.zxp
           retention-days: 14
 
+      - name: Build the VectorCraft download
+        run: PYTHON=$(which python) scripts/build-vectorcraft.sh
+
+      - name: Check the VectorCraft download works unpacked
+        run: |
+          mkdir -p /tmp/vccheck
+          unzip -q dist/cameo-vectorcraft-*.zip -d /tmp/vccheck
+          env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH \
+            "/tmp/vccheck/$(ls /tmp/vccheck)/Send to Silhouette.command" --check
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vectorcraft-preview
+          path: dist/*.zip
+          retention-days: 14
+
   # Five seconds, and it has already caught two real bugs — including echo
   # mangling the backslashes in dev-install.sh's Windows paths. The build and
   # install scripts are shell, so they are otherwise unexercised by any test.
@@ -188,4 +207,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Run shellcheck
-        run: shellcheck scripts/*.sh
+        run: shellcheck scripts/*.sh vectorcraft/*.command

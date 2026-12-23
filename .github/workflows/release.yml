@@ -128,10 +128,13 @@ jobs:
           env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH \
             PYTHONPATH=/tmp/zxpcheck/helper python -m cameo_helper --selftest
 
+      - name: Build the VectorCraft download
+        run: PYTHON=$(which python) scripts/build-vectorcraft.sh
+
       - name: Generate checksums
         run: |
           cd dist
-          shasum -a 256 ./*.zxp > SHA256SUMS.txt
+          shasum -a 256 ./*.zxp ./*.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Publish the release
@@ -144,6 +147,7 @@ jobs:
           prerelease: ${{ contains(steps.version.outputs.tag, '-') }}
           files: |
             dist/*.zxp
+            dist/*.zip
             dist/SHA256SUMS.txt
           body: |
             ## Install

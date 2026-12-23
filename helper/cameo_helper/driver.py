@@ -70,7 +70,8 @@ def require() -> None:
         raise RuntimeError(
             f"The Silhouette driver could not be loaded: {IMPORT_ERROR}. "
             "On macOS this usually means libusb is missing — install it with "
-            "'brew install libusb', then restart Illustrator."
+            "'brew install libusb', then restart Illustrator (or, for "
+            "VectorCraft, open Send to Silhouette again)."
         )
 
 

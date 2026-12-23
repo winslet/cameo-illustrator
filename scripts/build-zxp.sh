@@ -95,9 +95,12 @@ rsync -a \
   "$REPO_ROOT/cep/" "$STAGE/"
 
 # The helper, minus its test suite — the per-model snapshots alone are a lot of
-# files that no end user needs.
+# files that no end user needs. web.py and vectorcraft.py are the VectorCraft
+# side; the Illustrator extension opens no ports, so they stay out of it.
 rsync -a \
   --exclude 'tests/' \
+  --exclude 'cameo_helper/web.py' \
+  --exclude 'cameo_helper/vectorcraft.py' \
   --exclude '__pycache__/' \
   --exclude '*.pyc' \
   --exclude '.venv/' \
@@ -124,7 +127,7 @@ echo "==> Checking the staged package"
 fail=0
 for required in \
   "CSXS/manifest.xml" "index.html" "js/main.js" "js/helper.js" \
-  "js/CSInterface.js" "host/index.jsx" "host/extract.jsx" "host/flatten.jsx" \
+  "js/host-illustrator.js" "js/CSInterface.js" "host/index.jsx" "host/extract.jsx" "host/flatten.jsx" \
   "helper/cameo_helper/__main__.py" "helper/vendor/silhouette/Graphtec.py" \
   "helper/vendor/pydeps/usb1/__init__.py"
 do

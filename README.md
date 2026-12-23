@@ -2,8 +2,9 @@
 
 # Cameo Plugin for Illustrator
 
-Send artwork from Adobe Illustrator straight to a Silhouette cutting machine -
-no Silhouette Studio round-trip, no export step.
+Send artwork from Adobe Illustrator or
+[VectorCraft](#vectorcraft) straight to a Silhouette cutting machine - no
+Silhouette Studio round-trip, no export step.
 
 <img src="docs/screenshot-1.png" width="300"> <img src="docs/screenshot-2.png" width="300">
 
@@ -94,6 +95,48 @@ Placement is worth checking too. The driver offsets designs by each machine's
 physical media margins, which differ per model — an original Cameo shifts 9 mm
 across, the Cameo 5 family 6 mm the other way. The panel tells you when your model
 does this, and the Offset X and Y fields correct it.
+
+## VectorCraft
+
+[VectorCraft](https://getartcraft.com/apps/vectorcraft) has no extension panels,
+so the same panel opens in your web browser and reads the drawing from the
+running app. It needs VectorCraft 0.26 or newer.
+
+VectorCraft also has its own **File → Cut…**, which is the one to use for print
+and cut or for another brand of cutter. This panel is for cutting through the
+inkscape-silhouette driver, with its material presets, matless cutting and a
+preview decoded from the command stream; it also outlines your text for you.
+
+1. Download `cameo-vectorcraft-<version>.zip` from the
+   [latest release](https://github.com/winslet/cameo-illustrator/releases) and
+   unzip it.
+2. In VectorCraft, open **Edit → Preferences → AI Integrations** and turn on
+   **Let AI agents use this window**. It is off until you turn it on.
+3. Open your drawing, then double-click **Send to Silhouette.command**. If macOS
+   blocks it the first time, allow it under **System Settings → Privacy &
+   Security** (on macOS 14 and older, right-click the file and choose **Open**).
+4. A Terminal window opens, which is the helper, and the panel opens in your
+   browser. Closing the panel's tab stops both.
+
+It cuts by the same rules as in Illustrator, with these differences:
+
+- Text is read by selecting each text object for a moment and plotting it, then
+  your own selection is put back. The document itself is not changed.
+- Text inside a clipping mask is trimmed to the mask.
+- Compound shapes have to be expanded first, like other live objects.
+- Print and cut registration marks are not searched for.
+
+**What that setting allows.** It is VectorCraft's door for AI agents: while it is
+on, any program running as you can find VectorCraft's token and drive the open
+window. Turn it off afterwards if that matters to you. The panel's own server
+answers only on this computer (127.0.0.1), needs a secret made fresh at each
+start, and stops when you close the tab.
+
+A portable VectorCraft keeps its settings beside the app: start the helper with
+`--settings-dir /path/to/VectorCraftData`. On Linux, run
+`scripts/vendor-pydeps.sh` and then `vectorcraft/send-to-silhouette.command` from
+a checkout; the cutter also needs a udev rule, and this is untested. Windows is
+not supported.
 
 ## Supported devices
 

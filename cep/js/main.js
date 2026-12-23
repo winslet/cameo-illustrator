@@ -1,14 +1,13 @@
 /*
- * Panel logic: talks to Illustrator through CSInterface and to the cutter
- * through the helper process.
+ * Panel logic, shared by every host. Artwork comes from window.CameoHost
+ * (js/host-illustrator.js inside Illustrator, vectorcraft/host-web.js in a
+ * browser), and the cutter is driven through the client the host creates.
  */
-
-/* global CSInterface, SystemPath, CameoHelper, cep_node */
 
 (function () {
   "use strict";
 
-  var csInterface = new CSInterface();
+  var host = window.CameoHost;
   var client = null;
   var mediaPresets = [];
   var deviceInfo = null;
@@ -63,33 +62,11 @@
     if (!state) el["progress-bar"].style.width = "0";
   }
 
-  /* Run an ExtendScript function and parse its JSON reply. */
-  function evalScript(code) {
-    return new Promise(function (resolve, reject) {
-      csInterface.evalScript(code, function (raw) {
-        if (raw === "EvalScript error.") {
-          reject(new Error("Illustrator could not run the panel's script."));
-          return;
-        }
-        try {
-          resolve(JSON.parse(raw));
-        } catch (e) {
-          reject(new Error("Unexpected reply from Illustrator: " + raw));
-        }
-      });
-    });
-  }
-
   // -- theme ---------------------------------------------------------------
 
   function applyTheme() {
-    try {
-      var info = csInterface.getHostEnvironment().appSkinInfo;
-      var bg = info.panelBackgroundColor.color;
-      // CEP reports 0-255 per channel; anything bright is the light theme.
-      var luminance = (bg.red + bg.green + bg.blue) / 3;
-      document.body.classList.toggle("theme-light", luminance > 127);
-    } catch (e) { /* keep the dark default */ }
+    var light = host.isLightTheme();
+    if (light !== null) document.body.classList.toggle("theme-light", light);
   }
 
   // -- populate ------------------------------------------------------------
@@ -194,40 +171,29 @@
 
   // -- geometry ------------------------------------------------------------
 
-  function readExtractFile(filePath) {
-    var nodeRequire = (typeof require === "function")
-      ? require
-      : (typeof cep_node !== "undefined" ? cep_node.require : null);
-    var fs = nodeRequire("fs");
-    var text = fs.readFileSync(filePath, "utf8");
-    try {
-      fs.unlinkSync(filePath);
-    } catch (e) { /* a leftover temp file is not worth failing the cut over */ }
-    return JSON.parse(text);
-  }
-
   function showWarnings(warnings) {
     if (!warnings || warnings.length === 0) {
       el.warnings.classList.add("hidden");
       return;
     }
-    var html = "<ul>";
+    // Built as text, not markup: a message can quote things from the document.
+    var list = document.createElement("ul");
     warnings.forEach(function (warning) {
+      var item = document.createElement("li");
       var suffix = warning.count > 1 ? " (×" + warning.count + ")" : "";
-      html += "<li>" + warning.message + suffix + "</li>";
+      item.textContent = warning.message + suffix;
+      list.appendChild(item);
     });
-    el.warnings.innerHTML = html + "</ul>";
+    el.warnings.innerHTML = "";
+    el.warnings.appendChild(list);
     el.warnings.classList.remove("hidden");
   }
 
   function extractGeometry() {
-    setStatus("Reading artwork from Illustrator…");
-    return evalScript('cameoExtractGeometry("{}")').then(function (summary) {
-      if (!summary.ok) throw new Error(summary.error || "Could not read the artwork.");
-      showWarnings(summary.warnings);
-
-      var payload = readExtractFile(summary.file);
+    setStatus("Reading artwork from " + host.appName + "…");
+    return host.extract().then(function (payload) {
       if (!payload.ok) throw new Error(payload.error || "Could not read the artwork.");
+      showWarnings(payload.warnings);
       if (!payload.paths || payload.paths.length === 0) {
         throw new Error(
           "Nothing to cut. Select some paths, or check the artwork is not " +
@@ -359,14 +325,10 @@
   function start() {
     applyTheme();
 
-    var extensionRoot = csInterface.getSystemPath(SystemPath.EXTENSION);
-    client = new CameoHelper.Client(extensionRoot);
+    client = host.createClient();
 
     if (!client.isSupported()) {
-      showBanner(
-        "This panel needs Node, which Illustrator did not enable. Reinstall the " +
-        "extension, or check --enable-nodejs in its manifest.", "error"
-      );
+      showBanner(host.unsupportedMessage, "error");
       setStatus("Cannot start", "error");
       return;
     }
@@ -383,7 +345,7 @@
           throw new Error(
             "The helper is running on Python " + info.python + ", which cannot " +
             "reach USB: " + (info.driver_error || "unknown reason") +
-            " Try: brew install libusb, then re-run scripts/dev-install.sh."
+            " " + host.usbHint
           );
         }
         return client.call("list_media", {});
@@ -410,7 +372,8 @@
     });
 
     // Illustrator does not always tear the panel down cleanly, so make sure the
-    // helper does not outlive it and hold the USB device open.
+    // helper does not outlive it and hold the USB device open. (In a browser
+    // this does nothing: the server notices the tab closing by itself.)
     window.addEventListener("beforeunload", function () {
       if (client) client.stop();
     });
