@@ -18,24 +18,20 @@ jobs:
   # macOS only, because that is the only platform the plugin runs on. A green
   # Ubuntu build would prove nothing a user could rely on.
   #
-  # Both Python versions cover a configuration we actually ship: 3.12 is the
-  # interpreter bundled in the .pkg installer, and 3.14 stands in for the recent
-  # Python a .zxp user brings themselves, since that install uses whatever is on
-  # their machine. Together with the 3.9 job below they bracket the supported
-  # range at both ends and in the middle.
+  # 3.14 stands in for the recent Python a .zxp user brings themselves, since
+  # that install uses whatever is on their machine. With the 3.9 job below it
+  # brackets the supported range. 3.12 is still what releases are tested and
+  # packaged with; give it a job here again if the .pkg installer, which bundles
+  # it, is ever published.
   python:
-    name: Python ${{ matrix.python }} on macOS
+    name: Python 3.14 on macOS
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.12', '3.14']
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python }}
+          python-version: '3.14'
 
       # Exercises the same vendoring path a release uses, rather than a
       # pip install that would not prove the shipped layout works.
@@ -52,7 +48,7 @@ jobs:
   # The floor of the documented support range, and the version macOS itself
   # ships — so for many users this is the interpreter that actually runs.
   #
-  # Separate from the matrix above because pytest needs 3.10+, so this exercises
+  # Separate from the job above because pytest needs 3.10+, so this exercises
   # the runtime rather than running the suite. That is the claim that matters:
   # users run the helper, not pytest.
   #
@@ -62,7 +58,8 @@ jobs:
   # exercises the Linux side of the vendored libusb.
   python-floor:
     name: Python 3.9 runtime
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: setup-python has no 3.9 build for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -75,6 +72,9 @@ jobs:
 
       - name: Helper self-test
         run: PYTHONPATH=helper python -m cameo_helper --selftest
+
+      - name: VectorCraft server loads
+        run: PYTHONPATH=helper python -m cameo_helper.web --check
 
       - name: Exercise the cut pipeline
         run: |
@@ -107,11 +107,12 @@ jobs:
   # precisely by scripts/check-panel-syntax.js instead, which runs below.
   #
   # So Node here is just the vehicle that runs the suite: 22 because it is the
-  # active LTS, and macOS because the RPC test spawns the real helper process and
-  # that is the platform it does so on for real users.
+  # active LTS. On Linux, because macOS runners can queue for many minutes; the
+  # RPC test still spawns the real helper, and the Python and packaging jobs
+  # cover what is particular to macOS.
   javascript:
     name: JavaScript
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -134,7 +135,7 @@ jobs:
         # Unquoted: the shell expands the glob. Node only globs from v22.
         run: node --test cep/test/*.test.js
 
-      # The matrix above is all far newer than the oldest supported host
+      # CI's Node is far newer than the oldest supported host
       # (Illustrator 2020 runs CEP 9 / Chromium 61), so it cannot catch syntax
       # that would stop the panel loading there.
       - name: Check panel syntax against the oldest supported host
@@ -179,6 +180,22 @@ jobs:
           path: dist/*.zxp
           retention-days: 14
 
+      - name: Build the VectorCraft download
+        run: PYTHON=$(which python) scripts/build-vectorcraft.sh
+
+      - name: Check the VectorCraft download works unpacked
+        run: |
+          mkdir -p /tmp/vccheck
+          unzip -q dist/cameo-vectorcraft-*.zip -d /tmp/vccheck
+          env -u DYLD_LIBRARY_PATH -u DYLD_FALLBACK_LIBRARY_PATH \
+            "/tmp/vccheck/$(ls /tmp/vccheck)/Send to Silhouette.command" --check
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vectorcraft-preview
+          path: dist/*.zip
+          retention-days: 14
+
   # Five seconds, and it has already caught two real bugs — including echo
   # mangling the backslashes in dev-install.sh's Windows paths. The build and
   # install scripts are shell, so they are otherwise unexercised by any test.
@@ -188,4 +205,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Run shellcheck
-        run: shellcheck scripts/*.sh
+        run: shellcheck scripts/*.sh vectorcraft/*.command

@@ -51,6 +51,16 @@ To use a real certificate instead:
 CERT=/path/to/cert.p12 CERT_PASS=... scripts/build-zxp.sh
 ```
 
+### The VectorCraft zip
+
+```bash
+./scripts/build-vectorcraft.sh      # dist/cameo-vectorcraft-<version>.zip
+```
+
+The helper, the panel's files and a double-clickable launcher. Nothing is signed,
+so macOS asks the user to allow the launcher once. Like the `.zxp` it carries the
+libusb of the machine that built it, so publish one built on macOS; CI does.
+
 ### The self-signed certificate
 
 On first run the script generates `.tools/selfsigned.p12` using a **default

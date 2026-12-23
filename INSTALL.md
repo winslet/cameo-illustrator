@@ -43,11 +43,16 @@ panel needs is inside the `.zxp`.
    model with a green dot when it finds one.
 2. Select the artwork you want to cut. With nothing selected, the whole artboard
    is used.
-3. Choose your material. That sets blade pressure, speed and depth on the
-   machine; the coloured dot is the blade cap Silhouette recommends.
+3. Choose your material. That sets blade pressure and speed on the machine; the
+   coloured dot is the blade cap Silhouette recommends. To override a setting,
+   move its slider; **Use preset** puts it back. **Blade depth** is only for an
+   AutoBlade in tool holder 1, and is left alone unless you move it.
 4. Press **Preview** to see exactly what the machine would cut. This never moves
    the machine, so it's always safe.
 5. Press **Send to Silhouette**.
+
+Cutting heat-transfer vinyl? Tick **Mirror**. The panel remembers it, along with
+your speed, pressure, depth and passes, for that material.
 
 **Before your first real cut:** tick *Bounding box only* and run it on scrap.
 It traces just the outline of your design, which tells you the placement is
@@ -68,6 +73,11 @@ a Python that's missing its USB support. Install Python from
 that Silhouette Studio isn't currently connected to it — only one program can
 talk to the machine at a time. Then press ↻ in the panel. You can still use
 **Dry run** to check a design without hardware.
+
+**"Part of the design is outside the cutting area".** Some of the artwork hangs
+off the artboard, is wider than your cutter, or has been pushed out by the
+offsets. Nothing has moved yet: fix it, or press Send again to cut only what
+fits.
 
 **The cut is in the wrong place.** Different Silhouette models offset cuts by
 their own media margins; the panel tells you when yours does. Use the Offset X

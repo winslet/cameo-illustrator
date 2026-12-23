@@ -1,8 +1,11 @@
 """Newline-delimited JSON over stdio.
 
-The panel spawns this process and pipes to it. Deliberately not an HTTP server:
-there is no port to collide, no auth token to get wrong, no firewall prompt, and
-nothing listening on the user's machine.
+The Illustrator panel spawns this process and pipes to it. Deliberately not an
+HTTP server: there is no port to collide, no auth token to get wrong, no
+firewall prompt, and nothing listening on the user's machine.
+
+For apps that cannot spawn a process, ``web.py`` carries these same messages
+over a loopback HTTP server instead.
 
 Wire format — one JSON object per line, in both directions.
 
@@ -76,6 +79,19 @@ class Server:
     def _send_event(self, req_id: int, event: str, **fields: Any) -> None:
         self._send({"id": req_id, "event": event, **fields})
 
+    # -- embedding (see web.py) --------------------------------------------
+
+    @property
+    def busy(self) -> bool:
+        """True while a cut is running."""
+        return self._worker is not None and self._worker.is_alive()
+
+    def stop_job(self, timeout: float) -> None:
+        """Cancel a running cut and wait for the cutter to be sent home."""
+        if self.busy:
+            self._cancel.set()
+            self._worker.join(timeout)
+
     # -- main loop ---------------------------------------------------------
 
     def serve_forever(self) -> None:
@@ -89,9 +105,9 @@ class Server:
                 continue
             if not self._running:
                 break
-            self._handle_line(line)
+            self.handle_line(line)
 
-    def _handle_line(self, line: str) -> None:
+    def handle_line(self, line: str) -> None:
         try:
             request = json.loads(line)
         except json.JSONDecodeError as exc:
@@ -126,6 +142,8 @@ class Server:
             self._send_result(req_id, handler(params, req_id))
         except RpcError as exc:
             self._send_error(req_id, str(exc), kind=exc.kind)
+        except jobs.ClippedError as exc:
+            self._send_error(req_id, str(exc), kind="clipped")
         except (ValueError, RuntimeError) as exc:
             self._send_error(req_id, str(exc), kind="request")
         except Exception as exc:  # unexpected: include a traceback on stderr
@@ -181,6 +199,8 @@ class Server:
             "path_count": result.path_count,
             "point_count": result.point_count,
             "cancelled": result.cancelled,
+            "clipped_points": result.clipped_points,
+            "depth_skipped": result.depth_skipped,
         }
 
         # The transcript is only useful for dry runs and debugging, and can be

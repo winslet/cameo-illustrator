@@ -248,6 +248,75 @@ test("a missing parent does not throw", () => {
   assert.strictEqual(CameoExtract.inHiddenOrLockedContainer(item), false);
 });
 
+// -- artboard filter ---------------------------------------------------------
+
+const square = (x, y, size = 20) =>
+  [[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]];
+
+test("paths wholly outside the artboard are left out", () => {
+  // Parked beside, above and below an A4 artboard. The first of these is within
+  // a Cameo's cutting width, so without the filter it would really be cut.
+  const parked = [square(230, 100), square(-60, 100), square(10, -40), square(10, 320)];
+  assert.deepStrictEqual(
+    CameoExtract.onArtboard([square(50, 50), ...parked], 210, 297),
+    [square(50, 50)]);
+});
+
+test("paths that overlap or sit on an edge of the artboard are kept", () => {
+  const paths = [
+    square(200, 100),               // hangs off the right
+    square(-10, -10),               // hangs off the top-left corner
+    [[0, 0], [0, 297]],             // a line exactly along the left edge
+    [[-10, 150], [220, 150]]        // crosses it with both ends outside
+  ];
+  assert.deepStrictEqual(CameoExtract.onArtboard(paths, 210, 297), paths);
+});
+
+/*
+ * Run collect() itself against a stand-in for Illustrator's DOM: two squares on
+ * an A4 artboard, one on it and one parked to the right.
+ */
+function fakeIllustrator(select) {
+  const layerNode = layer({});
+  const squareItem = (x) => ({
+    typename: "PathItem", hidden: false, locked: false, guides: false,
+    clipping: false, closed: true, parent: layerNode,
+    pathPoints: [[x, -10], [x + 50, -10], [x + 50, -60], [x, -60]].map((p) => (
+      { anchor: p, leftDirection: p, rightDirection: p }))
+  });
+  const items = [squareItem(10), squareItem(700)];
+  const artboards = [{ name: "Artboard 1", artboardRect: [0, 0, 595.28, -841.89] }];
+  artboards.getActiveArtboardIndex = () => 0;
+  return {
+    documents: [{}],
+    activeDocument: { artboards, pageItems: items, selection: select ? items : [] }
+  };
+}
+
+function withIllustrator(app, fn) {
+  globalThis.app = app;
+  globalThis.CoordinateSystem = { DOCUMENTCOORDINATESYSTEM: 0 };
+  try {
+    return fn();
+  } finally {
+    delete globalThis.app;
+    delete globalThis.CoordinateSystem;
+  }
+}
+
+test("with nothing selected, parked art is left out and reported", () => {
+  const result = withIllustrator(fakeIllustrator(false), () => CameoExtract.collect());
+  assert.strictEqual(result.stats.paths, 1);
+  assert.strictEqual(result.warnings.length, 1);
+  assert.strictEqual(result.warnings[0].type, "off_artboard");
+});
+
+test("a selection is cut as selected, on the artboard or not", () => {
+  const result = withIllustrator(fakeIllustrator(true), () => CameoExtract.collect());
+  assert.strictEqual(result.stats.paths, 2);
+  assert.strictEqual(result.warnings.length, 0);
+});
+
 // -- JSON serialisation ----------------------------------------------------
 
 test("serialiser escapes strings safely", () => {

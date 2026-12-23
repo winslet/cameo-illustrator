@@ -28,6 +28,7 @@
     body { display: flex; align-items: flex-start; justify-content: center;
            padding: 16px 0 48px; }
     #app {
+      background: var(--bg);
       width: 340px;
       height: 640px;
       flex: 0 0 auto;
@@ -68,13 +69,34 @@
 
     <section class="panel-section">
       <h2>Tool</h2>
+      <div class="slider is-preset">
+        <div class="slider-head">
+          <label for="speed">Speed</label>
+          <button type="button" class="slider-reset hidden" id="speed-reset">Use preset</button>
+          <span class="slider-value" id="speed-value">preset</span>
+        </div>
+        <input type="range" id="speed" min="1" max="30" step="1">
+        <div class="slider-ends"><span id="speed-min">1</span><span id="speed-max">30</span></div>
+      </div>
+      <div class="slider is-preset">
+        <div class="slider-head">
+          <label for="pressure">Pressure</label>
+          <button type="button" class="slider-reset hidden" id="pressure-reset">Use preset</button>
+          <span class="slider-value" id="pressure-value">preset</span>
+        </div>
+        <input type="range" id="pressure" min="1" max="33" step="1">
+        <div class="slider-ends"><span id="pressure-min">1</span><span id="pressure-max">33</span></div>
+      </div>
+      <div class="slider is-preset">
+        <div class="slider-head">
+          <label for="depth">Blade depth</label>
+          <button type="button" class="slider-reset hidden" id="depth-reset">Leave unchanged</button>
+          <span class="slider-value" id="depth-value">unchanged</span>
+        </div>
+        <input type="range" id="depth" min="0" max="10" step="1">
+        <div class="slider-ends"><span id="depth-min">0</span><span id="depth-max">10</span></div>
+      </div>
       <div class="grid">
-        <label for="speed">Speed</label>
-        <input type="number" id="speed" min="1" max="30" placeholder="preset">
-        <label for="pressure">Pressure</label>
-        <input type="number" id="pressure" min="1" max="40" placeholder="preset">
-        <label for="depth">Blade depth</label>
-        <input type="number" id="depth" min="0" max="10" placeholder="preset">
         <label for="toolholder">Tool holder</label>
         <select id="toolholder">
           <option value="1">1 — left / red</option>
@@ -83,7 +105,7 @@
         <label for="passes">Passes</label>
         <input type="number" id="passes" min="1" max="10" value="1">
       </div>
-      <p class="hint">Leave speed, pressure and depth empty to use the material preset.</p>
+      <p class="hint">Speed and pressure follow the material preset until you move them. Depth needs an AutoBlade and stays unchanged until you move it.</p>
     </section>
 
     <section class="panel-section">
@@ -104,6 +126,10 @@
       <label class="check">
         <input type="checkbox" id="matless">
         <span>Cut without a mat<em>Reorders cuts so the material is not pulled apart</em></span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="mirror">
+        <span>Mirror<em>Flips left to right, for heat-transfer vinyl</em></span>
       </label>
       <label class="check">
         <input type="checkbox" id="bbox-only">
@@ -196,6 +222,7 @@
         };
         this.stop = function () {};
         this.call = function (method, params, onEvent) {
+          if (method === "ping") return Promise.resolve({ driver_available: true });
           if (method === "list_media") return Promise.resolve({ media: MOCK_MEDIA });
           if (method === "list_devices") {
             return Promise.resolve({
@@ -251,6 +278,7 @@
       throw new Error("mock: unexpected require(" + name + ")");
     };
   </script>
+  <script src="../js/host-illustrator.js"></script>
   <script src="../js/main.js"></script>
 </body>
 </html>

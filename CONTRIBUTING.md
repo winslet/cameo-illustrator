@@ -31,13 +31,14 @@ npm run test:py       # Python only
 
 Both suites must pass before a PR can be merged.
 
-CI deliberately runs a small matrix, because every job in it maps to something
-that actually ships: Python 3.12 (bundled in the `.pkg`), Python 3.14 (standing
-in for the Python a `.zxp` user brings), Python 3.9 (the documented floor, and
-what macOS itself ships), the JavaScript suite, a packaging check that runs the
-helper out of an unpacked `.zxp`, and shellcheck.
+CI deliberately runs a few jobs, each mapping to something that actually ships:
+Python 3.14 (standing in for the Python a `.zxp` user brings), Python 3.9 (the
+documented floor, and what macOS itself ships), the JavaScript suite, a
+packaging check that runs the helper out of an unpacked `.zxp`, and shellcheck.
+Releases are tested and packaged with Python 3.12.
 
-It is macOS-first because that is the only platform the plugin runs on. Node is
+It is macOS-first because that is what the plugin is supported on. The
+JavaScript suite runs on Linux, where runners are much quicker to start. Node is
 tested on one version only — the panel never runs on it, so compatibility with
 real hosts is enforced by `scripts/check-panel-syntax.js` instead. See the
 runtime section below.
@@ -116,7 +117,7 @@ and you will be fine; the existing panel code already does.
 This is sharper than an ordinary compatibility concern. **Optional chaining is a
 parse error in Chromium 61** — one `?.` does not degrade a feature, it stops the
 whole file loading and the panel never appears. And CI cannot catch it, because
-every Node version in the matrix is far newer than the floor.
+the Node that CI runs is far newer than the floor.
 
 So there is a backstop:
 

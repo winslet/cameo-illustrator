@@ -1,33 +1,53 @@
 /*
- * Panel logic: talks to Illustrator through CSInterface and to the cutter
- * through the helper process.
+ * Panel logic, shared by every host. Artwork comes from window.CameoHost
+ * (js/host-illustrator.js inside Illustrator, vectorcraft/host-web.js in a
+ * browser), and the cutter is driven through the client the host creates.
  */
-
-/* global CSInterface, SystemPath, CameoHelper, cep_node */
 
 (function () {
   "use strict";
 
-  var csInterface = new CSInterface();
+  var host = window.CameoHost;
   var client = null;
   var mediaPresets = [];
-  var deviceInfo = null;
   var busy = false;
+  var refusedJob = null; // a job held back because part of it would not be cut
 
   var el = {};
   ["device-dot", "device-name", "refresh", "banner", "media", "preset-summary",
    "cap-swatch", "speed", "pressure", "depth", "toolholder", "passes",
-   "offset-x", "offset-y", "mat", "margin-note", "matless", "bbox-only",
+   "offset-x", "offset-y", "mat", "margin-note", "matless", "mirror", "bbox-only",
    "dry-run", "warnings", "status", "progress-track", "progress-bar",
    "preview", "send", "cancel", "preview-overlay", "preview-body",
    "preview-meta", "preview-close"].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
 
+  var SLIDERS = ["speed", "pressure", "depth"];
+  SLIDERS.forEach(function (id) {
+    ["-value", "-min", "-max", "-reset"].forEach(function (part) {
+      el[id + part] = document.getElementById(id + part);
+    });
+  });
+
+  // The widest any machine takes, until the attached one says otherwise.
+  var WIDEST = { speed: [1, 30], pressure: [1, 33], depth: [0, 10] };
+  var limits = WIDEST;
+  var chosen = { speed: null, pressure: null, depth: null }; // null: the preset
+
   var CAP_COLOURS = {
     blue: "#4a90d9", yellow: "#e3c04a", red: "#d95a5a",
     pen: "#888888", custom: "transparent"
   };
+
+  var CLIPPED_NOTE =
+    "Part of this design is outside the cutting area and would not be cut.";
+
+  /* The helper says why; whether it "was" or "would" is up to the job. */
+  function depthNote(reason, dry) {
+    return "Blade depth " + (dry ? "would not be" : "was not") + " set: " +
+      reason + ".";
+  }
 
   // -- small helpers -------------------------------------------------------
 
@@ -63,33 +83,45 @@
     if (!state) el["progress-bar"].style.width = "0";
   }
 
-  /* Run an ExtendScript function and parse its JSON reply. */
-  function evalScript(code) {
-    return new Promise(function (resolve, reject) {
-      csInterface.evalScript(code, function (raw) {
-        if (raw === "EvalScript error.") {
-          reject(new Error("Illustrator could not run the panel's script."));
-          return;
-        }
-        try {
-          resolve(JSON.parse(raw));
-        } catch (e) {
-          reject(new Error("Unexpected reply from Illustrator: " + raw));
-        }
-      });
-    });
+  // -- tool sliders --------------------------------------------------------
+
+  /*
+   * A slider cannot be left empty, so whether it has been set is kept here. A
+   * value beyond what this cutter takes is kept too, for the one that does.
+   */
+  function withinLimits(id, value) {
+    return Math.min(Math.max(value, limits[id][0]), limits[id][1]);
+  }
+
+  /* What a job asks for: null leaves it to the material preset. */
+  function toolValue(id) {
+    return chosen[id] === null ? null : withinLimits(id, chosen[id]);
+  }
+
+  function drawSlider(id) {
+    var preset = currentPreset();
+    var fallback = preset && preset[id] !== null ? preset[id] : null;
+    var own = toolValue(id);
+    var shown = own !== null ? own : fallback;
+    // Depth is never taken from the preset: unmoved, the blade is left alone.
+    var idle = id === "depth" ? "unchanged" :
+      fallback !== null ? "preset · " + fallback : "not set";
+
+    el[id].min = String(limits[id][0]);
+    el[id].max = String(limits[id][1]);
+    el[id].value = String(shown === null ? limits[id][0] : withinLimits(id, shown));
+    el[id + "-min"].textContent = String(limits[id][0]);
+    el[id + "-max"].textContent = String(limits[id][1]);
+    el[id + "-value"].textContent = own !== null ? String(own) : idle;
+    el[id + "-reset"].classList.toggle("hidden", own === null);
+    el[id].parentNode.classList.toggle("is-preset", own === null);
   }
 
   // -- theme ---------------------------------------------------------------
 
   function applyTheme() {
-    try {
-      var info = csInterface.getHostEnvironment().appSkinInfo;
-      var bg = info.panelBackgroundColor.color;
-      // CEP reports 0-255 per channel; anything bright is the light theme.
-      var luminance = (bg.red + bg.green + bg.blue) / 3;
-      document.body.classList.toggle("theme-light", luminance > 127);
-    } catch (e) { /* keep the dark default */ }
+    var light = host.isLightTheme();
+    if (light !== null) document.body.classList.toggle("theme-light", light);
   }
 
   // -- populate ------------------------------------------------------------
@@ -116,6 +148,8 @@
   }
 
   function updatePresetReadout() {
+    SLIDERS.forEach(drawSlider);
+
     var preset = currentPreset();
     if (!preset) {
       el["preset-summary"].textContent = "—";
@@ -129,18 +163,13 @@
       var bits = [];
       if (preset.pressure !== null) bits.push("pressure " + preset.pressure);
       if (preset.speed !== null) bits.push("speed " + preset.speed);
-      if (preset.depth !== null) bits.push("depth " + preset.depth);
+      if (preset.depth !== null) bits.push("suggested depth " + preset.depth);
       el["preset-summary"].textContent = bits.join(" · ");
     }
 
     var colour = CAP_COLOURS[preset.cap_color] || "transparent";
     el["cap-swatch"].style.background = colour;
     el["cap-swatch"].style.visibility = colour === "transparent" ? "hidden" : "visible";
-
-    // The device caps pressure per model; do not offer a value it will reject.
-    if (deviceInfo && deviceInfo.max_pressure) {
-      el.pressure.max = String(deviceInfo.max_pressure);
-    }
   }
 
   function fillMats(mats) {
@@ -156,10 +185,10 @@
       option.textContent = mat.replace(/_/g, " ");
       el.mat.appendChild(option);
     });
+    writeControl("mat", saved.mat || "");
   }
 
   function showDevice(info, catalog) {
-    deviceInfo = info;
     el["device-name"].textContent = info.label;
     el["device-dot"].className = "dot" + (info.connected ? " connected" : "");
 
@@ -180,6 +209,9 @@
     for (var i = 0; i < catalog.length; i++) {
       if (catalog[i].name === info.name) { entry = catalog[i]; break; }
     }
+    // Speed differs between models, so the sliders' ends follow the machine.
+    limits = (entry && entry.tool_limits) || WIDEST;
+
     if (entry && (entry.margin_left_mm || entry.margin_top_mm)) {
       el["margin-note"].textContent =
         "This model offsets cuts by " + entry.margin_left_mm + "mm across and " +
@@ -192,42 +224,107 @@
     updatePresetReadout();
   }
 
-  // -- geometry ------------------------------------------------------------
+  // -- remembered settings -------------------------------------------------
 
-  function readExtractFile(filePath) {
-    var nodeRequire = (typeof require === "function")
-      ? require
-      : (typeof cep_node !== "undefined" ? cep_node.require : null);
-    var fs = nodeRequire("fs");
-    var text = fs.readFileSync(filePath, "utf8");
-    try {
-      fs.unlinkSync(filePath);
-    } catch (e) { /* a leftover temp file is not worth failing the cut over */ }
-    return JSON.parse(text);
+  /*
+   * What suits card does not suit vinyl, so these are remembered for each
+   * material; the rest belongs to the machine and mat and is remembered once.
+   * Bounding box only and Dry run are never remembered: they change what Send
+   * does, so they are chosen each time.
+   */
+  var PER_MATERIAL = ["speed", "pressure", "depth", "passes", "mirror"];
+  var SHARED = ["toolholder", "offset-x", "offset-y", "mat", "matless"];
+  var UNSET = { speed: "", pressure: "", depth: "", passes: "1", mirror: false };
+  var saved = { materials: {} };
+
+  function hasOption(select, value) {
+    for (var i = 0; i < select.options.length; i++) {
+      if (select.options[i].value === value) return true;
+    }
+    return false;
   }
+
+  function readControl(id) {
+    if (chosen.hasOwnProperty(id)) {
+      return chosen[id] === null ? "" : String(chosen[id]);
+    }
+    return el[id].type === "checkbox" ? el[id].checked : el[id].value;
+  }
+
+  function writeControl(id, value) {
+    if (chosen.hasOwnProperty(id)) {
+      var number = parseInt(value, 10);
+      chosen[id] = isNaN(number) ? null : number;
+      drawSlider(id);
+      return;
+    }
+    var control = el[id];
+    if (control.type === "checkbox") {
+      control.checked = !!value;
+    } else if (control.tagName !== "SELECT" || hasOption(control, value)) {
+      control.value = value;
+    }
+  }
+
+  function recallMaterial() {
+    var mine = saved.materials[el.media.value] || {};
+    PER_MATERIAL.forEach(function (id) {
+      writeControl(id, mine.hasOwnProperty(id) ? mine[id] : UNSET[id]);
+    });
+  }
+
+  function recall(settings) {
+    saved = settings && typeof settings === "object" ? settings : {};
+    if (!saved.materials) saved.materials = {};
+
+    writeControl("media", saved.media);
+    recallMaterial();
+    SHARED.forEach(function (id) {
+      // The mats are not listed yet; fillMats() restores that one.
+      if (id !== "mat" && saved.hasOwnProperty(id)) writeControl(id, saved[id]);
+    });
+    updatePresetReadout();
+  }
+
+  function remember() {
+    if (mediaPresets.length === 0) return; // nothing to file it under yet
+
+    var mine = {};
+    PER_MATERIAL.forEach(function (id) { mine[id] = readControl(id); });
+    saved.materials[el.media.value] = mine;
+    saved.media = el.media.value;
+    SHARED.forEach(function (id) {
+      // Until the mats are listed there is no choice to remember.
+      if (id !== "mat" || el.mat.options.length > 0) saved[id] = readControl(id);
+    });
+    host.storage.save(saved);
+  }
+
+  // -- geometry ------------------------------------------------------------
 
   function showWarnings(warnings) {
     if (!warnings || warnings.length === 0) {
       el.warnings.classList.add("hidden");
       return;
     }
-    var html = "<ul>";
+    // Built as text, not markup: a message can quote things from the document.
+    var list = document.createElement("ul");
     warnings.forEach(function (warning) {
+      var item = document.createElement("li");
       var suffix = warning.count > 1 ? " (×" + warning.count + ")" : "";
-      html += "<li>" + warning.message + suffix + "</li>";
+      item.textContent = warning.message + suffix;
+      list.appendChild(item);
     });
-    el.warnings.innerHTML = html + "</ul>";
+    el.warnings.innerHTML = "";
+    el.warnings.appendChild(list);
     el.warnings.classList.remove("hidden");
   }
 
   function extractGeometry() {
-    setStatus("Reading artwork from Illustrator…");
-    return evalScript('cameoExtractGeometry("{}")').then(function (summary) {
-      if (!summary.ok) throw new Error(summary.error || "Could not read the artwork.");
-      showWarnings(summary.warnings);
-
-      var payload = readExtractFile(summary.file);
+    setStatus("Reading artwork from " + host.appName + "…");
+    return host.extract().then(function (payload) {
       if (!payload.ok) throw new Error(payload.error || "Could not read the artwork.");
+      showWarnings(payload.warnings);
       if (!payload.paths || payload.paths.length === 0) {
         throw new Error(
           "Nothing to cut. Select some paths, or check the artwork is not " +
@@ -248,13 +345,14 @@
       offset_x: numberOrNull(el["offset-x"]) || 0,
       offset_y: numberOrNull(el["offset-y"]) || 0,
       media: parseInt(el.media.value, 10),
-      speed: numberOrNull(el.speed),
-      pressure: numberOrNull(el.pressure),
-      depth: numberOrNull(el.depth),
+      speed: toolValue("speed"),
+      pressure: toolValue("pressure"),
+      depth: toolValue("depth"),
       toolholder: parseInt(el.toolholder.value, 10),
       cutting_mat: el.mat.value || null,
       passes: parseInt(el.passes.value, 10) || 1,
       matless: el.matless.checked,
+      mirror: el.mirror.checked,
       bbox_only: el["bbox-only"].checked,
       dry_run: el["dry-run"].checked
     };
@@ -279,9 +377,20 @@
     extractGeometry()
       .then(function (payload) {
         var params = buildParams(payload, {});
+        // Sending the very same job again means "cut what fits".
+        var job = JSON.stringify(params);
+        params.refuse_clipped = job !== refusedJob;
+        refusedJob = null;
+
         var verb = params.dry_run ? "Simulating" : "Sending";
         setStatus(verb + " " + payload.stats.paths + " paths…");
-        return client.call("cut", params, onProgress);
+        return client.call("cut", params, onProgress).catch(function (error) {
+          if (error.kind === "clipped") {
+            refusedJob = job;
+            error.message += " Press Send again to cut only what fits.";
+          }
+          throw error;
+        });
       })
       .then(function (result) {
         if (result.cancelled) {
@@ -291,10 +400,18 @@
         var where = result.bbox && result.bbox.llx !== undefined
           ? " at " + result.bbox.llx.toFixed(1) + "," + result.bbox.ury.toFixed(1) + "mm"
           : "";
-        setStatus(
-          (el["dry-run"].checked ? "Simulated " : "Cut ") +
-          result.path_count + " paths" + where + ".", "ok"
-        );
+        var dry = el["dry-run"].checked;
+        var summary = (dry ? "Simulated " : "Cut ") +
+          result.path_count + " paths" + where + ".";
+        if (result.clipped_points) {
+          summary += " " + (dry ? CLIPPED_NOTE :
+            "The part outside the cutting area was left out.");
+        }
+        if (result.depth_skipped) {
+          summary += " " + depthNote(result.depth_skipped, dry);
+        }
+        setStatus(summary,
+          result.clipped_points || result.depth_skipped ? "error" : "ok");
       })
       .catch(function (error) {
         setStatus(error.message, "error");
@@ -318,15 +435,30 @@
           return_preview: true
         });
         return client.call("cut", params).then(function (result) {
-          return { result: result, payload: payload };
+          return { result: result, payload: payload, mirrored: params.mirror };
         });
       })
       .then(function (bundle) {
         el["preview-body"].innerHTML = bundle.result.preview_svg || "";
+        var box = bundle.result.bbox || {};
+        var size = box.width_mm === undefined ? "" :
+          box.width_mm.toFixed(1) + " × " + box.height_mm.toFixed(1) + " mm: ";
         el["preview-meta"].textContent =
-          bundle.result.preview_paths + " paths, " +
+          size + bundle.result.preview_paths + " paths, " +
           bundle.payload.stats.points + " points, on " +
-          bundle.result.device.replace(/_/g, " ") + ".";
+          bundle.result.device.replace(/_/g, " ") +
+          (bundle.mirrored ? ", mirrored." : ".");
+        var notes = [];
+        if (bundle.result.clipped_points) notes.push(CLIPPED_NOTE);
+        if (bundle.result.depth_skipped) {
+          notes.push(depthNote(bundle.result.depth_skipped, true));
+        }
+        notes.forEach(function (text) {
+          var note = document.createElement("div");
+          note.className = "preview-warning";
+          note.textContent = text;
+          el["preview-meta"].appendChild(note);
+        });
         el["preview-overlay"].classList.remove("hidden");
         setStatus("Preview ready.", "ok");
       })
@@ -359,14 +491,10 @@
   function start() {
     applyTheme();
 
-    var extensionRoot = csInterface.getSystemPath(SystemPath.EXTENSION);
-    client = new CameoHelper.Client(extensionRoot);
+    client = host.createClient();
 
     if (!client.isSupported()) {
-      showBanner(
-        "This panel needs Node, which Illustrator did not enable. Reinstall the " +
-        "extension, or check --enable-nodejs in its manifest.", "error"
-      );
+      showBanner(host.unsupportedMessage, "error");
       setStatus("Cannot start", "error");
       return;
     }
@@ -383,13 +511,14 @@
           throw new Error(
             "The helper is running on Python " + info.python + ", which cannot " +
             "reach USB: " + (info.driver_error || "unknown reason") +
-            " Try: brew install libusb, then re-run scripts/dev-install.sh."
+            " " + host.usbHint
           );
         }
-        return client.call("list_media", {});
+        return Promise.all([client.call("list_media", {}), host.storage.load()]);
       })
-      .then(function (media) {
-        fillMedia(media.media);
+      .then(function (loaded) {
+        fillMedia(loaded[0].media);
+        recall(loaded[1]);
         return refreshDevice();
       })
       .catch(function (error) {
@@ -397,7 +526,25 @@
         setStatus("Could not start the helper", "error");
       });
 
-    el.media.addEventListener("change", updatePresetReadout);
+    el.media.addEventListener("change", function () {
+      recallMaterial();
+      updatePresetReadout();
+      remember();
+    });
+    PER_MATERIAL.concat(SHARED).forEach(function (id) {
+      el[id].addEventListener("change", remember);
+    });
+    SLIDERS.forEach(function (id) {
+      el[id].addEventListener("input", function () {
+        chosen[id] = parseInt(el[id].value, 10);
+        drawSlider(id);
+      });
+      el[id + "-reset"].addEventListener("click", function () {
+        chosen[id] = null;
+        drawSlider(id);
+        remember();
+      });
+    });
     el.refresh.addEventListener("click", refreshDevice);
     el.send.addEventListener("click", send);
     el.preview.addEventListener("click", preview);
@@ -408,9 +555,15 @@
     el["preview-close"].addEventListener("click", function () {
       el["preview-overlay"].classList.add("hidden");
     });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" || event.key === "Esc") {
+        el["preview-overlay"].classList.add("hidden");
+      }
+    });
 
     // Illustrator does not always tear the panel down cleanly, so make sure the
-    // helper does not outlive it and hold the USB device open.
+    // helper does not outlive it and hold the USB device open. (In a browser
+    // this does nothing: the server notices the tab closing by itself.)
     window.addEventListener("beforeunload", function () {
       if (client) client.stop();
     });

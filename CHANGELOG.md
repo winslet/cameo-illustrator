@@ -9,6 +9,48 @@ alters **what bytes reach the machine**.
 
 ## [Unreleased]
 
+### Added
+
+- **VectorCraft support.** The same panel, served to your browser by a helper
+  that listens only on this computer, reading the open drawing from VectorCraft
+  0.26 or newer. It ships as its own download,
+  `cameo-vectorcraft-<version>.zip`. The Illustrator extension opens no ports and
+  behaves as before. *Changes what reaches the machine: nothing for
+  Illustrator.*
+- **Mirror**, for heat-transfer vinyl. *Changes what reaches the machine only
+  when ticked.*
+- The preview gives the design's size, and Esc closes it.
+- **Sliders for speed, pressure and blade depth**, showing the lowest and highest
+  value the attached cutter takes. Speed and pressure follow the material preset
+  until moved. *Changes what reaches the machine: nothing. A value beyond a
+  model's limits was already clamped by the driver.*
+
+### Changed
+
+- **Settings are remembered**: speed, pressure, depth, passes and mirror for each
+  material, and tool holder, offsets, mat and matless once. *Can change what
+  reaches the machine: picking a material now brings back its own tool values,
+  where the values typed for the last material used to carry over.*
+
+### Fixed
+
+- **Blade depth never reached the cutter.** The driver only sends it with its
+  AutoBlade option, which the panel never turned on. *Changes what reaches the
+  machine: moving the depth slider now sends that depth on a Cameo 3 or newer, or
+  a Portrait 3 or 4, for an AutoBlade in tool holder 1, and the panel says when
+  it could not. Left unmoved, nothing changes.*
+
+- **Part of a design could be left uncut without saying so.** The driver lifts
+  the blade for anything outside the cutting area, and the helper discarded its
+  count. *Send* now stops once before the machine moves; sending again cuts what
+  fits, as before.
+
+- **Art parked outside the artboard was being cut.** With nothing selected, the
+  extractor walked every object in the document, and a cutter's media is usually
+  wider than the artboard. *Changes what reaches the machine: with nothing
+  selected, shapes wholly outside the artboard are now left out and reported. A
+  selection is cut as before.*
+
 ## [0.1.0] — 2026-08-03
 
 First release. Not yet tested against a physical cutter.
