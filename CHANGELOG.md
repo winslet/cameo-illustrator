@@ -20,6 +20,10 @@ alters **what bytes reach the machine**.
 - **Mirror**, for heat-transfer vinyl. *Changes what reaches the machine only
   when ticked.*
 - The preview gives the design's size, and Esc closes it.
+- **Sliders for speed, pressure and blade depth**, showing the lowest and highest
+  value the attached cutter takes and following the material preset until moved.
+  *Changes what reaches the machine: nothing. A value beyond a model's limits was
+  already clamped by the driver.*
 
 ### Changed
 

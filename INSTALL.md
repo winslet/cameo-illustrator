@@ -43,8 +43,9 @@ panel needs is inside the `.zxp`.
    model with a green dot when it finds one.
 2. Select the artwork you want to cut. With nothing selected, the whole artboard
    is used.
-3. Choose your material. That sets blade pressure, speed and depth on the
-   machine; the coloured dot is the blade cap Silhouette recommends.
+3. Choose your material. That sets blade pressure and speed on the machine; the
+   coloured dot is the blade cap Silhouette recommends. To override a setting,
+   move its slider; **Use preset** puts it back.
 4. Press **Preview** to see exactly what the machine would cut. This never moves
    the machine, so it's always safe.
 5. Press **Send to Silhouette**.

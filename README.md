@@ -30,8 +30,8 @@ cutting machine - no Silhouette Studio round-trip, no export step.
   would receive and draws it back as geometry, so you see what the cutter will
   do, not an approximation of it. Preview never moves the machine.
 - **Material presets from the driver's own table** — picking a material sets
-  pressure, speed and blade depth on the machine, and the swatch shows the blade
-  cap Silhouette recommends.
+  pressure and speed on the machine, and the swatch shows the blade cap
+  Silhouette recommends.
 - **Your artwork is never modified**, and you don't need to outline your text
   first.
 - **Nothing is silently dropped.** Anything that can't be cut is listed in the
@@ -101,8 +101,9 @@ from the running app.
    model with a green dot when it finds one.
 2. Select the paths you want to cut. With nothing selected, the whole artboard is
    used.
-3. Pick a material. This sets pressure, speed and blade depth on the machine; the
-   swatch shows the recommended blade cap.
+3. Pick a material. This sets pressure and speed on the machine; the swatch shows
+   the recommended blade cap. The sliders follow that preset until you move one,
+   and **Use preset** puts it back. Their ends are the limits of your cutter.
 4. Press **Preview** to see exactly what the machine would cut, decoded back from
    the command stream it would receive, with its size in millimetres. **Esc**
    closes it.

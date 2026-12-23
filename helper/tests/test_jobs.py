@@ -1,10 +1,11 @@
 """Job plumbing: parameter handling, bbox shape, progress and cancellation."""
 
+import re
 import threading
 
 import pytest
 
-from cameo_helper import jobs, simulator
+from cameo_helper import driver, jobs, simulator
 
 
 def test_unknown_params_are_ignored():
@@ -250,3 +251,34 @@ def test_refusing_does_not_get_in_the_way_of_simulating():
     )
 
     assert result.clipped_points == 1
+
+
+@pytest.mark.parametrize(
+    "model", driver.device_catalog(), ids=lambda model: model["name"]
+)
+def test_the_slider_limits_are_what_the_cutter_receives(model, square):
+    """The panel's sliders stop at these values. If the driver clamped lower, or
+    would accept more, a slider would be lying about what the machine gets."""
+    limits = model["tool_limits"]
+
+    def sent(speed, pressure):
+        result = jobs.run_cut(
+            jobs.CutParams(
+                paths=square, dry_run=True, force_hardware=model["name"],
+                speed=speed, pressure=pressure,
+            )
+        )
+        commands = result.transcript.decode("latin-1").split("\x03")
+
+        def last(prefix):
+            found = [re.match(prefix + r"(\d+)", c) for c in commands]
+            return [int(m.group(1)) for m in found if m][-1]
+
+        return last("!"), last("FX")
+
+    low = (limits["speed"][0], limits["pressure"][0])
+    high = (limits["speed"][1], limits["pressure"][1])
+
+    assert sent(*low) == low
+    assert sent(*high) == high
+    assert sent(high[0] + 1, high[1] + 1) == high

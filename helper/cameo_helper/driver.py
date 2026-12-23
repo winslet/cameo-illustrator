@@ -42,6 +42,7 @@ try:
         CAMEO_MATS,
         DEVICE,
         MEDIA,
+        PRODUCT_LINE_CAMEO4,
         SilhouetteCameo,
     )
     from silhouette.Strategy import MatFree  # type: ignore[import-not-found]
@@ -54,6 +55,7 @@ except Exception as exc:  # pragma: no cover - depends on the host machine
     CAMEO_MATS = {}
     DEVICE = []
     MEDIA = []
+    PRODUCT_LINE_CAMEO4 = []
     APPLIED_PATCHES = []
     SilhouetteCameo = None  # type: ignore[assignment]
     MatFree = None  # type: ignore[assignment]
@@ -87,6 +89,22 @@ def quiet_stdout():
         yield
 
 
+def tool_limits(hardware: "dict[str, Any]") -> "dict[str, list[int]]":
+    """The lowest and highest settings `setup()` passes on to this model.
+
+    These mirror the driver's own clamping, so that the panel's sliders offer
+    nothing the cutter would not receive. Pressure stops at 33 even on models
+    listed with a `max_pressure` of 40: the driver sends pressure twice and the
+    second, final command is capped at 33.
+    """
+    fast = hardware.get("product_id") in PRODUCT_LINE_CAMEO4
+    return {
+        "speed": [1, 30 if fast else 10],
+        "pressure": [1, 33],
+        "depth": [0, 10],
+    }
+
+
 def device_catalog() -> list[dict[str, Any]]:
     """The full table of models the driver knows how to drive.
 
@@ -112,6 +130,7 @@ def device_catalog() -> list[dict[str, Any]]:
                 "regmark": bool(hw.get("regmark", False)),
                 "quadregmarks": bool(hw.get("quadregmarks", False)),
                 "max_pressure": hw.get("max_pressure", 33),
+                "tool_limits": tool_limits(hw),
             }
         )
     return catalog

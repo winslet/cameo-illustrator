@@ -10,7 +10,6 @@
   var host = window.CameoHost;
   var client = null;
   var mediaPresets = [];
-  var deviceInfo = null;
   var busy = false;
   var refusedJob = null; // a job held back because part of it would not be cut
 
@@ -23,6 +22,18 @@
    "preview-meta", "preview-close"].forEach(function (id) {
     el[id] = document.getElementById(id);
   });
+
+  var SLIDERS = ["speed", "pressure", "depth"];
+  SLIDERS.forEach(function (id) {
+    ["-value", "-min", "-max", "-reset"].forEach(function (part) {
+      el[id + part] = document.getElementById(id + part);
+    });
+  });
+
+  // The widest any machine takes, until the attached one says otherwise.
+  var WIDEST = { speed: [1, 30], pressure: [1, 33], depth: [0, 10] };
+  var limits = WIDEST;
+  var chosen = { speed: null, pressure: null, depth: null }; // null: the preset
 
   var CAP_COLOURS = {
     blue: "#4a90d9", yellow: "#e3c04a", red: "#d95a5a",
@@ -66,6 +77,38 @@
     if (!state) el["progress-bar"].style.width = "0";
   }
 
+  // -- tool sliders --------------------------------------------------------
+
+  /*
+   * A slider cannot be left empty, so whether it has been set is kept here. A
+   * value beyond what this cutter takes is kept too, for the one that does.
+   */
+  function withinLimits(id, value) {
+    return Math.min(Math.max(value, limits[id][0]), limits[id][1]);
+  }
+
+  /* What a job asks for: null leaves it to the material preset. */
+  function toolValue(id) {
+    return chosen[id] === null ? null : withinLimits(id, chosen[id]);
+  }
+
+  function drawSlider(id) {
+    var preset = currentPreset();
+    var fallback = preset && preset[id] !== null ? preset[id] : null;
+    var own = toolValue(id);
+    var shown = own !== null ? own : fallback;
+
+    el[id].min = String(limits[id][0]);
+    el[id].max = String(limits[id][1]);
+    el[id].value = String(shown === null ? limits[id][0] : withinLimits(id, shown));
+    el[id + "-min"].textContent = String(limits[id][0]);
+    el[id + "-max"].textContent = String(limits[id][1]);
+    el[id + "-value"].textContent = own !== null ? String(own) :
+      fallback !== null ? "preset · " + fallback : "not set";
+    el[id + "-reset"].classList.toggle("hidden", own === null);
+    el[id].parentNode.classList.toggle("is-preset", own === null);
+  }
+
   // -- theme ---------------------------------------------------------------
 
   function applyTheme() {
@@ -97,6 +140,8 @@
   }
 
   function updatePresetReadout() {
+    SLIDERS.forEach(drawSlider);
+
     var preset = currentPreset();
     if (!preset) {
       el["preset-summary"].textContent = "—";
@@ -117,11 +162,6 @@
     var colour = CAP_COLOURS[preset.cap_color] || "transparent";
     el["cap-swatch"].style.background = colour;
     el["cap-swatch"].style.visibility = colour === "transparent" ? "hidden" : "visible";
-
-    // The device caps pressure per model; do not offer a value it will reject.
-    if (deviceInfo && deviceInfo.max_pressure) {
-      el.pressure.max = String(deviceInfo.max_pressure);
-    }
   }
 
   function fillMats(mats) {
@@ -141,7 +181,6 @@
   }
 
   function showDevice(info, catalog) {
-    deviceInfo = info;
     el["device-name"].textContent = info.label;
     el["device-dot"].className = "dot" + (info.connected ? " connected" : "");
 
@@ -162,6 +201,9 @@
     for (var i = 0; i < catalog.length; i++) {
       if (catalog[i].name === info.name) { entry = catalog[i]; break; }
     }
+    // Speed differs between models, so the sliders' ends follow the machine.
+    limits = (entry && entry.tool_limits) || WIDEST;
+
     if (entry && (entry.margin_left_mm || entry.margin_top_mm)) {
       el["margin-note"].textContent =
         "This model offsets cuts by " + entry.margin_left_mm + "mm across and " +
@@ -195,10 +237,19 @@
   }
 
   function readControl(id) {
+    if (chosen.hasOwnProperty(id)) {
+      return chosen[id] === null ? "" : String(chosen[id]);
+    }
     return el[id].type === "checkbox" ? el[id].checked : el[id].value;
   }
 
   function writeControl(id, value) {
+    if (chosen.hasOwnProperty(id)) {
+      var number = parseInt(value, 10);
+      chosen[id] = isNaN(number) ? null : number;
+      drawSlider(id);
+      return;
+    }
     var control = el[id];
     if (control.type === "checkbox") {
       control.checked = !!value;
@@ -286,9 +337,9 @@
       offset_x: numberOrNull(el["offset-x"]) || 0,
       offset_y: numberOrNull(el["offset-y"]) || 0,
       media: parseInt(el.media.value, 10),
-      speed: numberOrNull(el.speed),
-      pressure: numberOrNull(el.pressure),
-      depth: numberOrNull(el.depth),
+      speed: toolValue("speed"),
+      pressure: toolValue("pressure"),
+      depth: toolValue("depth"),
       toolholder: parseInt(el.toolholder.value, 10),
       cutting_mat: el.mat.value || null,
       passes: parseInt(el.passes.value, 10) || 1,
@@ -465,6 +516,17 @@
     });
     PER_MATERIAL.concat(SHARED).forEach(function (id) {
       el[id].addEventListener("change", remember);
+    });
+    SLIDERS.forEach(function (id) {
+      el[id].addEventListener("input", function () {
+        chosen[id] = parseInt(el[id].value, 10);
+        drawSlider(id);
+      });
+      el[id + "-reset"].addEventListener("click", function () {
+        chosen[id] = null;
+        drawSlider(id);
+        remember();
+      });
     });
     el.refresh.addEventListener("click", refreshDevice);
     el.send.addEventListener("click", send);
