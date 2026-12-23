@@ -4,7 +4,7 @@ import threading
 
 import pytest
 
-from cameo_helper import jobs
+from cameo_helper import jobs, simulator
 
 
 def test_unknown_params_are_ignored():
@@ -201,3 +201,52 @@ def test_extra_point_components_are_tolerated():
     result = jobs.run_cut(jobs.CutParams(paths=paths, dry_run=True))
 
     assert result.bbox["width_mm"] == pytest.approx(20.0)
+
+
+def test_mirror_flips_the_design_where_it_is():
+    """Heat-transfer vinyl is cut back to front; the design must not move."""
+    flag = [[(10.0, 10.0), (50.0, 10.0), (10.0, 30.0), (10.0, 10.0)]]
+
+    result = jobs.run_cut(jobs.CutParams(paths=flag, dry_run=True, mirror=True))
+
+    decoded = simulator.parse(result.transcript)
+    assert decoded.bbox() == pytest.approx((10.0, 10.0, 50.0, 30.0))
+    # The upright edge was on the left; now it is on the right.
+    assert [list(p) for p in decoded.paths[0]] == [
+        pytest.approx([x, y]) for x, y in [(50, 10), (10, 10), (50, 30), (50, 10)]
+    ]
+
+
+def test_mirror_is_off_unless_asked_for(square):
+    plain = jobs.run_cut(jobs.CutParams(paths=square, dry_run=True))
+    explicit = jobs.run_cut(jobs.CutParams(paths=square, dry_run=True, mirror=False))
+
+    assert plain.transcript == explicit.transcript
+
+
+OFF_THE_EDGE = [[(-5.0, 10.0), (20.0, 10.0), (20.0, 30.0)]]
+
+
+def test_points_outside_the_cutting_area_are_counted(square):
+    inside = jobs.run_cut(jobs.CutParams(paths=square, dry_run=True))
+    outside = jobs.run_cut(jobs.CutParams(paths=OFF_THE_EDGE, dry_run=True))
+
+    assert inside.clipped_points == 0
+    assert outside.clipped_points == 1
+
+
+def test_a_clipped_job_can_be_refused_before_the_machine_is_touched():
+    """With no cutter attached a real send fails on finding the device, so
+    getting ClippedError instead shows the check comes first."""
+    params = jobs.CutParams(paths=OFF_THE_EDGE, refuse_clipped=True)
+
+    with pytest.raises(jobs.ClippedError):
+        jobs.run_cut(params)
+
+
+def test_refusing_does_not_get_in_the_way_of_simulating():
+    result = jobs.run_cut(
+        jobs.CutParams(paths=OFF_THE_EDGE, refuse_clipped=True, dry_run=True)
+    )
+
+    assert result.clipped_points == 1

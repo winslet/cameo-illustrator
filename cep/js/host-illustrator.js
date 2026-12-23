@@ -67,6 +67,24 @@
       }
     },
 
+    /* The panel's remembered settings. Losing them must never stop a cut. */
+    storage: {
+      load: function () {
+        try {
+          return Promise.resolve(
+            JSON.parse(window.localStorage.getItem("cameo-settings")) || {}
+          );
+        } catch (e) {
+          return Promise.resolve({});
+        }
+      },
+      save: function (settings) {
+        try {
+          window.localStorage.setItem("cameo-settings", JSON.stringify(settings));
+        } catch (e) { /* storage full or turned off */ }
+      }
+    },
+
     /* The cut geometry: see collect() in host/extract.jsx for its shape. */
     extract: function () {
       return evalScript('cameoExtractGeometry("{}")').then(function (summary) {

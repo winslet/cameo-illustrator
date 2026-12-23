@@ -49,6 +49,9 @@ panel needs is inside the `.zxp`.
    the machine, so it's always safe.
 5. Press **Send to Silhouette**.
 
+Cutting heat-transfer vinyl? Tick **Mirror**. The panel remembers it, along with
+your speed, pressure, depth and passes, for that material.
+
 **Before your first real cut:** tick *Bounding box only* and run it on scrap.
 It traces just the outline of your design, which tells you the placement is
 right before you commit an expensive sheet.
@@ -68,6 +71,11 @@ a Python that's missing its USB support. Install Python from
 that Silhouette Studio isn't currently connected to it — only one program can
 talk to the machine at a time. Then press ↻ in the panel. You can still use
 **Dry run** to check a design without hardware.
+
+**"Part of the design is outside the cutting area".** Some of the artwork hangs
+off the artboard, is wider than your cutter, or has been pushed out by the
+offsets. Nothing has moved yet: fix it, or press Send again to cut only what
+fits.
 
 **The cut is in the wrong place.** Different Silhouette models offset cuts by
 their own media margins; the panel tells you when yours does. Use the Offset X

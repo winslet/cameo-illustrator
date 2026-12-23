@@ -17,8 +17,23 @@ alters **what bytes reach the machine**.
   `cameo-vectorcraft-<version>.zip`. The Illustrator extension opens no ports and
   behaves as before. *Changes what reaches the machine: nothing for
   Illustrator.*
+- **Mirror**, for heat-transfer vinyl. *Changes what reaches the machine only
+  when ticked.*
+- The preview gives the design's size, and Esc closes it.
+
+### Changed
+
+- **Settings are remembered**: speed, pressure, depth, passes and mirror for each
+  material, and tool holder, offsets, mat and matless once. *Can change what
+  reaches the machine: picking a material now brings back its own tool values,
+  where the values typed for the last material used to carry over.*
 
 ### Fixed
+
+- **Part of a design could be left uncut without saying so.** The driver lifts
+  the blade for anything outside the cutting area, and the helper discarded its
+  count. *Send* now stops once before the machine moves; sending again cuts what
+  fits, as before.
 
 - **Art parked outside the artboard was being cut.** With nothing selected, the
   extractor walked every object in the document, and a cutter's media is usually

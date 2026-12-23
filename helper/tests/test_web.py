@@ -19,7 +19,8 @@ TOKEN = "s3cret"
 
 @pytest.fixture
 def server(tmp_path):
-    srv = web.PanelServer(web.App(TOKEN, str(tmp_path)))
+    srv = web.PanelServer(web.App(
+        TOKEN, str(tmp_path), settings_file=str(tmp_path / "panel" / "settings.json")))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield srv
     srv.shutdown()
@@ -118,6 +119,23 @@ def test_from_vectorcraft_to_a_dry_run(server, tmp_path):
     result = messages[-1]["result"]
     assert result["preview_paths"] == 1
     assert result["bbox"]["width_mm"] == pytest.approx(25.4, abs=0.05)
+
+
+def test_settings_outlast_the_server(server, tmp_path):
+    assert json.loads(post(server, "/api/settings")[1]) == {}
+
+    post(server, "/api/settings", {"save": {"media": "106", "materials": {}}})
+
+    assert json.loads(post(server, "/api/settings")[1])["media"] == "106"
+    again = web.Settings(str(tmp_path / "panel" / "settings.json"))
+    assert again.load()["media"] == "106"
+
+
+def test_a_damaged_settings_file_is_ignored(tmp_path):
+    damaged = tmp_path / "settings.json"
+    damaged.write_text("{not json")
+
+    assert web.Settings(str(damaged)).load() == {}
 
 
 class Clock:

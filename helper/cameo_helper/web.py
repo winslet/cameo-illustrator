@@ -43,6 +43,9 @@ APP_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 #: A detailed design is a few megabytes of coordinates.
 MAX_BODY = 64 * 1024 * 1024
 
+#: Far more than the panel's settings need.
+MAX_SETTINGS = 64 * 1024
+
 #: What a page may ask of the helper. ``shutdown`` is deliberately absent.
 RPC_METHODS = ("ping", "list_devices", "list_media", "get_status", "cut", "cancel")
 
@@ -81,6 +84,47 @@ def load_assets(root: str = APP_ROOT) -> "dict[str, tuple[str, bytes]]":
         "/js/main.js": (script, read("cep", "js", "main.js")),
         "/js/host-web.js": (script, read("vectorcraft", "host-web.js")),
     }
+
+
+def default_settings_file() -> str:
+    """Where the panel's remembered settings are kept."""
+    home = os.path.expanduser("~")
+    if sys.platform == "darwin":
+        return os.path.join(home, "Library", "Application Support",
+                            "Cameo for Illustrator", "settings.json")
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
+    return os.path.join(base, "cameo-illustrator", "settings.json")
+
+
+class Settings:
+    """The panel's settings, as one small JSON file. Losing it is harmless, so
+    nothing about it is allowed to get in the way of a cut."""
+
+    def __init__(self, path: str) -> None:
+        self.path = path
+        self._lock = threading.Lock()
+
+    def load(self) -> "dict[str, Any]":
+        try:
+            with open(self.path, "rb") as handle:
+                stored = json.loads(handle.read(MAX_SETTINGS))
+        except (OSError, ValueError):
+            return {}
+        return stored if isinstance(stored, dict) else {}
+
+    def save(self, settings: "dict[str, Any]") -> None:
+        text = json.dumps(settings)
+        if len(text) > MAX_SETTINGS:
+            return
+        partial = self.path + ".part"
+        try:
+            with self._lock:
+                os.makedirs(os.path.dirname(self.path), exist_ok=True)
+                with open(partial, "w", encoding="utf-8") as handle:
+                    handle.write(text)
+                os.replace(partial, self.path)
+        except OSError as exc:
+            print(f"Could not save the panel's settings: {exc}", file=sys.stderr)
 
 
 class Bridge:
@@ -188,9 +232,10 @@ class Lifecycle:
 
 class App:
     def __init__(self, token: str, settings_folder: "str | None" = None,
-                 root: str = APP_ROOT) -> None:
+                 root: str = APP_ROOT, settings_file: "str | None" = None) -> None:
         self.token = token
         self.settings_folder = settings_folder
+        self.settings = Settings(settings_file or default_settings_file())
         self.assets = load_assets(root)
         self.bridge = Bridge()
         self.lifecycle = Lifecycle()
@@ -255,6 +300,12 @@ class Handler(BaseHTTPRequestHandler):
 
         if self.path == "/api/alive":
             self._reply({})
+        elif self.path == "/api/settings":
+            if isinstance(body.get("save"), dict):
+                app.settings.save(body["save"])
+                self._reply({})
+            else:
+                self._reply(app.settings.load())
         elif self.path == "/api/extract":
             self._reply(app.extract())
         elif self.path == "/api/rpc":

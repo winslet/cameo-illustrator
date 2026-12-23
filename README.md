@@ -33,7 +33,12 @@ Silhouette Studio round-trip, no export step.
 - **Your artwork is never modified.** Text is outlined automatically on a
   temporary duplicate.
 - **Nothing is silently dropped.** Anything that can't be cut is listed in the
-  panel rather than quietly skipped.
+  panel rather than quietly skipped, and *Send* stops to warn you if part of the
+  design is outside the cutting area.
+- **Mirror** flips a design for heat-transfer vinyl without touching your
+  artwork.
+- **Your settings are remembered** — speed, pressure, depth, passes and mirror
+  for each material, and tool holder, offsets and mat once.
 - **Bounding box only** traces just the outline of your design — a cheap sanity
   check on scrap before committing an expensive sheet.
 - **Cut without a mat** reorders cuts so the material isn't pulled apart by a cut
@@ -64,8 +69,13 @@ any Python 3.9+ on your Mac. Everything else is inside the `.zxp`.
 3. Pick a material. This sets pressure, speed and blade depth on the machine; the
    swatch shows the recommended blade cap.
 4. Press **Preview** to see exactly what the machine would cut, decoded back from
-   the command stream it would receive.
-5. Press **Send to Silhouette**.
+   the command stream it would receive, with its size in millimetres. **Esc**
+   closes it.
+5. Press **Send to Silhouette**. If part of the design falls outside the cutting
+   area, nothing moves and the panel says so; press Send again to cut only what
+   fits.
+
+Tick **Mirror** for heat-transfer vinyl, which is cut face down and back to front.
 
 ### What gets cut
 

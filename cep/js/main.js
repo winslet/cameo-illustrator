@@ -12,11 +12,12 @@
   var mediaPresets = [];
   var deviceInfo = null;
   var busy = false;
+  var refusedJob = null; // a job held back because part of it would not be cut
 
   var el = {};
   ["device-dot", "device-name", "refresh", "banner", "media", "preset-summary",
    "cap-swatch", "speed", "pressure", "depth", "toolholder", "passes",
-   "offset-x", "offset-y", "mat", "margin-note", "matless", "bbox-only",
+   "offset-x", "offset-y", "mat", "margin-note", "matless", "mirror", "bbox-only",
    "dry-run", "warnings", "status", "progress-track", "progress-bar",
    "preview", "send", "cancel", "preview-overlay", "preview-body",
    "preview-meta", "preview-close"].forEach(function (id) {
@@ -27,6 +28,9 @@
     blue: "#4a90d9", yellow: "#e3c04a", red: "#d95a5a",
     pen: "#888888", custom: "transparent"
   };
+
+  var CLIPPED_NOTE =
+    "Part of this design is outside the cutting area and would not be cut.";
 
   // -- small helpers -------------------------------------------------------
 
@@ -133,6 +137,7 @@
       option.textContent = mat.replace(/_/g, " ");
       el.mat.appendChild(option);
     });
+    writeControl("mat", saved.mat || "");
   }
 
   function showDevice(info, catalog) {
@@ -167,6 +172,73 @@
     }
 
     updatePresetReadout();
+  }
+
+  // -- remembered settings -------------------------------------------------
+
+  /*
+   * What suits card does not suit vinyl, so these are remembered for each
+   * material; the rest belongs to the machine and mat and is remembered once.
+   * Bounding box only and Dry run are never remembered: they change what Send
+   * does, so they are chosen each time.
+   */
+  var PER_MATERIAL = ["speed", "pressure", "depth", "passes", "mirror"];
+  var SHARED = ["toolholder", "offset-x", "offset-y", "mat", "matless"];
+  var UNSET = { speed: "", pressure: "", depth: "", passes: "1", mirror: false };
+  var saved = { materials: {} };
+
+  function hasOption(select, value) {
+    for (var i = 0; i < select.options.length; i++) {
+      if (select.options[i].value === value) return true;
+    }
+    return false;
+  }
+
+  function readControl(id) {
+    return el[id].type === "checkbox" ? el[id].checked : el[id].value;
+  }
+
+  function writeControl(id, value) {
+    var control = el[id];
+    if (control.type === "checkbox") {
+      control.checked = !!value;
+    } else if (control.tagName !== "SELECT" || hasOption(control, value)) {
+      control.value = value;
+    }
+  }
+
+  function recallMaterial() {
+    var mine = saved.materials[el.media.value] || {};
+    PER_MATERIAL.forEach(function (id) {
+      writeControl(id, mine.hasOwnProperty(id) ? mine[id] : UNSET[id]);
+    });
+  }
+
+  function recall(settings) {
+    saved = settings && typeof settings === "object" ? settings : {};
+    if (!saved.materials) saved.materials = {};
+
+    writeControl("media", saved.media);
+    recallMaterial();
+    SHARED.forEach(function (id) {
+      // The mats are not listed yet; fillMats() restores that one.
+      if (id !== "mat" && saved.hasOwnProperty(id)) writeControl(id, saved[id]);
+    });
+    updatePresetReadout();
+  }
+
+  function remember() {
+    if (mediaPresets.length === 0) return; // nothing to file it under yet
+
+    var mine = {};
+    PER_MATERIAL.forEach(function (id) { mine[id] = readControl(id); });
+    saved.materials[el.media.value] = mine;
+    saved.media = el.media.value;
+    SHARED.forEach(function (id) {
+      // Until the mats are listed there is no choice to remember.
+      if (id !== "mat" || el.mat.options.length > 0) saved[id] = readControl(id);
+    });
+    host.storage.save(saved);
   }
 
   // -- geometry ------------------------------------------------------------
@@ -221,6 +293,7 @@
       cutting_mat: el.mat.value || null,
       passes: parseInt(el.passes.value, 10) || 1,
       matless: el.matless.checked,
+      mirror: el.mirror.checked,
       bbox_only: el["bbox-only"].checked,
       dry_run: el["dry-run"].checked
     };
@@ -245,9 +318,20 @@
     extractGeometry()
       .then(function (payload) {
         var params = buildParams(payload, {});
+        // Sending the very same job again means "cut what fits".
+        var job = JSON.stringify(params);
+        params.refuse_clipped = job !== refusedJob;
+        refusedJob = null;
+
         var verb = params.dry_run ? "Simulating" : "Sending";
         setStatus(verb + " " + payload.stats.paths + " paths…");
-        return client.call("cut", params, onProgress);
+        return client.call("cut", params, onProgress).catch(function (error) {
+          if (error.kind === "clipped") {
+            refusedJob = job;
+            error.message += " Press Send again to cut only what fits.";
+          }
+          throw error;
+        });
       })
       .then(function (result) {
         if (result.cancelled) {
@@ -257,10 +341,14 @@
         var where = result.bbox && result.bbox.llx !== undefined
           ? " at " + result.bbox.llx.toFixed(1) + "," + result.bbox.ury.toFixed(1) + "mm"
           : "";
-        setStatus(
-          (el["dry-run"].checked ? "Simulated " : "Cut ") +
-          result.path_count + " paths" + where + ".", "ok"
-        );
+        var dry = el["dry-run"].checked;
+        var summary = (dry ? "Simulated " : "Cut ") +
+          result.path_count + " paths" + where + ".";
+        if (result.clipped_points) {
+          summary += " " + (dry ? CLIPPED_NOTE :
+            "The part outside the cutting area was left out.");
+        }
+        setStatus(summary, result.clipped_points ? "error" : "ok");
       })
       .catch(function (error) {
         setStatus(error.message, "error");
@@ -284,15 +372,25 @@
           return_preview: true
         });
         return client.call("cut", params).then(function (result) {
-          return { result: result, payload: payload };
+          return { result: result, payload: payload, mirrored: params.mirror };
         });
       })
       .then(function (bundle) {
         el["preview-body"].innerHTML = bundle.result.preview_svg || "";
+        var box = bundle.result.bbox || {};
+        var size = box.width_mm === undefined ? "" :
+          box.width_mm.toFixed(1) + " × " + box.height_mm.toFixed(1) + " mm: ";
         el["preview-meta"].textContent =
-          bundle.result.preview_paths + " paths, " +
+          size + bundle.result.preview_paths + " paths, " +
           bundle.payload.stats.points + " points, on " +
-          bundle.result.device.replace(/_/g, " ") + ".";
+          bundle.result.device.replace(/_/g, " ") +
+          (bundle.mirrored ? ", mirrored." : ".");
+        if (bundle.result.clipped_points) {
+          var note = document.createElement("div");
+          note.className = "clip-warning";
+          note.textContent = CLIPPED_NOTE;
+          el["preview-meta"].appendChild(note);
+        }
         el["preview-overlay"].classList.remove("hidden");
         setStatus("Preview ready.", "ok");
       })
@@ -348,10 +446,11 @@
             " " + host.usbHint
           );
         }
-        return client.call("list_media", {});
+        return Promise.all([client.call("list_media", {}), host.storage.load()]);
       })
-      .then(function (media) {
-        fillMedia(media.media);
+      .then(function (loaded) {
+        fillMedia(loaded[0].media);
+        recall(loaded[1]);
         return refreshDevice();
       })
       .catch(function (error) {
@@ -359,7 +458,14 @@
         setStatus("Could not start the helper", "error");
       });
 
-    el.media.addEventListener("change", updatePresetReadout);
+    el.media.addEventListener("change", function () {
+      recallMaterial();
+      updatePresetReadout();
+      remember();
+    });
+    PER_MATERIAL.concat(SHARED).forEach(function (id) {
+      el[id].addEventListener("change", remember);
+    });
     el.refresh.addEventListener("click", refreshDevice);
     el.send.addEventListener("click", send);
     el.preview.addEventListener("click", preview);
@@ -369,6 +475,11 @@
     });
     el["preview-close"].addEventListener("click", function () {
       el["preview-overlay"].classList.add("hidden");
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" || event.key === "Esc") {
+        el["preview-overlay"].classList.add("hidden");
+      }
     });
 
     // Illustrator does not always tear the panel down cleanly, so make sure the

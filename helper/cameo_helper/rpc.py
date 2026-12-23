@@ -142,6 +142,8 @@ class Server:
             self._send_result(req_id, handler(params, req_id))
         except RpcError as exc:
             self._send_error(req_id, str(exc), kind=exc.kind)
+        except jobs.ClippedError as exc:
+            self._send_error(req_id, str(exc), kind="clipped")
         except (ValueError, RuntimeError) as exc:
             self._send_error(req_id, str(exc), kind="request")
         except Exception as exc:  # unexpected: include a traceback on stderr
@@ -197,6 +199,7 @@ class Server:
             "path_count": result.path_count,
             "point_count": result.point_count,
             "cancelled": result.cancelled,
+            "clipped_points": result.clipped_points,
         }
 
         # The transcript is only useful for dry runs and debugging, and can be

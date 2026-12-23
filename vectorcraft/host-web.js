@@ -97,6 +97,18 @@
     isLightTheme: function () {
       return window.matchMedia("(prefers-color-scheme: light)").matches;
     },
+    // Kept by the helper: the page's address changes on every run, so the
+    // browser's own storage would start empty each time.
+    storage: {
+      load: function () {
+        return post("/api/settings")
+          .then(function (response) { return response.json(); })
+          .catch(function () { return {}; });
+      },
+      save: function (settings) {
+        post("/api/settings", { save: settings }).catch(ignore);
+      }
+    },
     extract: function () {
       return post("/api/extract").then(function (response) { return response.json(); });
     }

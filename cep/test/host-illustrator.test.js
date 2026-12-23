@@ -64,3 +64,25 @@ test("the theme follows Illustrator, and is left alone when it does not say", ()
   assert.strictEqual(loadHost({ skin: 50 }).host.isLightTheme(), false);
   assert.strictEqual(loadHost().host.isLightTheme(), null);
 });
+
+test("settings are remembered, and a broken store is shrugged off", async () => {
+  const stored = new Map();
+  const { host } = loadHost();
+  const localStorage = {
+    getItem: (key) => (stored.has(key) ? stored.get(key) : null),
+    setItem: (key, value) => stored.set(key, value)
+  };
+
+  // No storage at all, as when CEP has it turned off.
+  assert.deepStrictEqual(await host.storage.load(), {});
+  host.storage.save({ media: "106" });
+
+  const window = {};
+  new Function("window", "CSInterface", SOURCE)(Object.assign(window, { localStorage }), function () {});
+  assert.deepStrictEqual(await window.CameoHost.storage.load(), {});
+  window.CameoHost.storage.save({ media: "106" });
+  assert.deepStrictEqual(await window.CameoHost.storage.load(), { media: "106" });
+
+  stored.set("cameo-settings", "{not json");
+  assert.deepStrictEqual(await window.CameoHost.storage.load(), {});
+});
