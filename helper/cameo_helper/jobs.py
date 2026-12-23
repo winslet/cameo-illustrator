@@ -110,6 +110,8 @@ class CutResult:
     #: Points the driver found outside the cutting area. It lifts the blade
     #: for the strokes that touch them, so that part of the design is not cut.
     clipped_points: int = 0
+    #: Why the blade depth that was asked for is not part of the job, if not.
+    depth_skipped: str | None = None
 
 
 def _flatten_bbox(raw: dict[str, Any] | None) -> dict[str, Any]:
@@ -158,6 +160,21 @@ def _mirror(paths: list) -> list:
     xs = [x for path in paths for x, _ in path]
     axis = min(xs) + max(xs)
     return [[(axis - x, y) for x, y in path] for path in paths]
+
+
+def _depth_skipped(params: CutParams, dev: Any, transcript: bytes) -> str | None:
+    """The driver drops a depth it cannot apply and only logs that it did."""
+    if params.depth is None:
+        return None
+    if any(command.startswith(b"TF") for command in transcript.split(b"\x03")):
+        return None
+    if dev.product_id() is None:
+        return None  # no cutter attached, so nothing to say about it
+    if dev.product_id() not in driver.PRODUCT_LINE_CAMEO3_ON:
+        return "this cutter cannot adjust the blade"
+    if params.toolholder != 1:
+        return "only a blade in tool holder 1 can be adjusted"
+    return "the tool in holder 1 is not an AutoBlade"
 
 
 #: Media code the device treats as "a pen, not a blade".
@@ -270,7 +287,9 @@ def run_cut(
             pen=params.pen,
             cuttingmat=params.cutting_mat,
             sharpencorners=params.sharpen_corners,
-            autoblade=params.autoblade,
+            # The driver sends a depth only with this on. Without a depth it
+            # stays off, or the preset's would be sent in its place.
+            autoblade=params.autoblade or params.depth is not None,
             trackenhancing=params.track_enhancing,
             bladediameter=params.blade_diameter,
             mediawidth=params.media_width,
@@ -298,6 +317,7 @@ def run_cut(
                 pass
 
         device_name = getattr(dev, "hardware", {}).get("name", "unknown")
+        depth_skipped = _depth_skipped(params, dev, transcript.getvalue())
 
     return CutResult(
         bbox=_flatten_bbox(bbox),
@@ -307,6 +327,7 @@ def run_cut(
         transcript=transcript.getvalue(),
         cancelled=cancelled,
         clipped_points=_clipped_points(bbox),
+        depth_skipped=depth_skipped,
     )
 
 

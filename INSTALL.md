@@ -45,7 +45,8 @@ panel needs is inside the `.zxp`.
    is used.
 3. Choose your material. That sets blade pressure and speed on the machine; the
    coloured dot is the blade cap Silhouette recommends. To override a setting,
-   move its slider; **Use preset** puts it back.
+   move its slider; **Use preset** puts it back. **Blade depth** is only for an
+   AutoBlade in tool holder 1, and is left alone unless you move it.
 4. Press **Preview** to see exactly what the machine would cut. This never moves
    the machine, so it's always safe.
 5. Press **Send to Silhouette**.

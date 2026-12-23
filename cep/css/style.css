@@ -389,7 +389,7 @@ button.danger {
   font-size: 10px;
 }
 
-.clip-warning { color: var(--danger); margin-top: 4px; }
+.preview-warning { color: var(--danger); margin-top: 4px; }
 
 .hidden { display: none !important; }
 

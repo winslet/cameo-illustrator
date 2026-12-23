@@ -200,6 +200,7 @@ class Server:
             "point_count": result.point_count,
             "cancelled": result.cancelled,
             "clipped_points": result.clipped_points,
+            "depth_skipped": result.depth_skipped,
         }
 
         # The transcript is only useful for dry runs and debugging, and can be

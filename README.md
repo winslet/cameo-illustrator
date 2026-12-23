@@ -102,8 +102,13 @@ from the running app.
 2. Select the paths you want to cut. With nothing selected, the whole artboard is
    used.
 3. Pick a material. This sets pressure and speed on the machine; the swatch shows
-   the recommended blade cap. The sliders follow that preset until you move one,
-   and **Use preset** puts it back. Their ends are the limits of your cutter.
+   the recommended blade cap. Those two sliders follow the preset until you move
+   one, and **Use preset** puts it back. Their ends are the limits of your cutter.
+
+   **Blade depth** is left as it is unless you move its slider. It can only be set
+   for an AutoBlade in tool holder 1, on a Cameo 3 or newer or a Portrait 3 or 4,
+   and the panel says when it could not be. A Cameo 3 cannot tell which blade is
+   loaded, so move that slider only with an AutoBlade in.
 4. Press **Preview** to see exactly what the machine would cut, decoded back from
    the command stream it would receive, with its size in millimetres. **Esc**
    closes it.

@@ -21,9 +21,9 @@ alters **what bytes reach the machine**.
   when ticked.*
 - The preview gives the design's size, and Esc closes it.
 - **Sliders for speed, pressure and blade depth**, showing the lowest and highest
-  value the attached cutter takes and following the material preset until moved.
-  *Changes what reaches the machine: nothing. A value beyond a model's limits was
-  already clamped by the driver.*
+  value the attached cutter takes. Speed and pressure follow the material preset
+  until moved. *Changes what reaches the machine: nothing. A value beyond a
+  model's limits was already clamped by the driver.*
 
 ### Changed
 
@@ -33,6 +33,12 @@ alters **what bytes reach the machine**.
   where the values typed for the last material used to carry over.*
 
 ### Fixed
+
+- **Blade depth never reached the cutter.** The driver only sends it with its
+  AutoBlade option, which the panel never turned on. *Changes what reaches the
+  machine: moving the depth slider now sends that depth on a Cameo 3 or newer, or
+  a Portrait 3 or 4, for an AutoBlade in tool holder 1, and the panel says when
+  it could not. Left unmoved, nothing changes.*
 
 - **Part of a design could be left uncut without saying so.** The driver lifts
   the blade for anything outside the cutting area, and the helper discarded its

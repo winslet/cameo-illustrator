@@ -43,6 +43,12 @@
   var CLIPPED_NOTE =
     "Part of this design is outside the cutting area and would not be cut.";
 
+  /* The helper says why; whether it "was" or "would" is up to the job. */
+  function depthNote(reason, dry) {
+    return "Blade depth " + (dry ? "would not be" : "was not") + " set: " +
+      reason + ".";
+  }
+
   // -- small helpers -------------------------------------------------------
 
   function setStatus(message, kind) {
@@ -97,14 +103,16 @@
     var fallback = preset && preset[id] !== null ? preset[id] : null;
     var own = toolValue(id);
     var shown = own !== null ? own : fallback;
+    // Depth is never taken from the preset: unmoved, the blade is left alone.
+    var idle = id === "depth" ? "unchanged" :
+      fallback !== null ? "preset · " + fallback : "not set";
 
     el[id].min = String(limits[id][0]);
     el[id].max = String(limits[id][1]);
     el[id].value = String(shown === null ? limits[id][0] : withinLimits(id, shown));
     el[id + "-min"].textContent = String(limits[id][0]);
     el[id + "-max"].textContent = String(limits[id][1]);
-    el[id + "-value"].textContent = own !== null ? String(own) :
-      fallback !== null ? "preset · " + fallback : "not set";
+    el[id + "-value"].textContent = own !== null ? String(own) : idle;
     el[id + "-reset"].classList.toggle("hidden", own === null);
     el[id].parentNode.classList.toggle("is-preset", own === null);
   }
@@ -155,7 +163,7 @@
       var bits = [];
       if (preset.pressure !== null) bits.push("pressure " + preset.pressure);
       if (preset.speed !== null) bits.push("speed " + preset.speed);
-      if (preset.depth !== null) bits.push("depth " + preset.depth);
+      if (preset.depth !== null) bits.push("suggested depth " + preset.depth);
       el["preset-summary"].textContent = bits.join(" · ");
     }
 
@@ -399,7 +407,11 @@
           summary += " " + (dry ? CLIPPED_NOTE :
             "The part outside the cutting area was left out.");
         }
-        setStatus(summary, result.clipped_points ? "error" : "ok");
+        if (result.depth_skipped) {
+          summary += " " + depthNote(result.depth_skipped, dry);
+        }
+        setStatus(summary,
+          result.clipped_points || result.depth_skipped ? "error" : "ok");
       })
       .catch(function (error) {
         setStatus(error.message, "error");
@@ -436,12 +448,17 @@
           bundle.payload.stats.points + " points, on " +
           bundle.result.device.replace(/_/g, " ") +
           (bundle.mirrored ? ", mirrored." : ".");
-        if (bundle.result.clipped_points) {
-          var note = document.createElement("div");
-          note.className = "clip-warning";
-          note.textContent = CLIPPED_NOTE;
-          el["preview-meta"].appendChild(note);
+        var notes = [];
+        if (bundle.result.clipped_points) notes.push(CLIPPED_NOTE);
+        if (bundle.result.depth_skipped) {
+          notes.push(depthNote(bundle.result.depth_skipped, true));
         }
+        notes.forEach(function (text) {
+          var note = document.createElement("div");
+          note.className = "preview-warning";
+          note.textContent = text;
+          el["preview-meta"].appendChild(note);
+        });
         el["preview-overlay"].classList.remove("hidden");
         setStatus("Preview ready.", "ok");
       })

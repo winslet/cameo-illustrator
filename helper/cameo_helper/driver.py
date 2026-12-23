@@ -42,6 +42,7 @@ try:
         CAMEO_MATS,
         DEVICE,
         MEDIA,
+        PRODUCT_LINE_CAMEO3_ON,
         PRODUCT_LINE_CAMEO4,
         SilhouetteCameo,
     )
@@ -55,6 +56,7 @@ except Exception as exc:  # pragma: no cover - depends on the host machine
     CAMEO_MATS = {}
     DEVICE = []
     MEDIA = []
+    PRODUCT_LINE_CAMEO3_ON = []
     PRODUCT_LINE_CAMEO4 = []
     APPLIED_PATCHES = []
     SilhouetteCameo = None  # type: ignore[assignment]

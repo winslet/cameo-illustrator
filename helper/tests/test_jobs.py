@@ -282,3 +282,115 @@ def test_the_slider_limits_are_what_the_cutter_receives(model, square):
     assert sent(*low) == low
     assert sent(*high) == high
     assert sent(high[0] + 1, high[1] + 1) == high
+
+
+#: Models with no motorised blade adjustment.
+NO_AUTOBLADE = {
+    "Silhouette_Cameo", "Silhouette_Cameo2", "Silhouette_Portrait",
+    "Silhouette_Portrait2", "Craft_Robo_CC200-20", "Craft_Robo_CC300-20",
+    "Silhouette_SD_1", "Silhouette_SD_2",
+}
+
+
+def _depth_commands(square, **params):
+    result = jobs.run_cut(jobs.CutParams(paths=square, dry_run=True, **params))
+    commands = result.transcript.decode("latin-1").split("\x03")
+    return [c for c in commands if c.startswith("TF")], result.depth_skipped
+
+
+@pytest.mark.parametrize(
+    "model", [m["name"] for m in driver.device_catalog()]
+)
+def test_a_chosen_depth_is_sent_or_reported(model, square):
+    able = model not in NO_AUTOBLADE
+    low, high = next(
+        m["tool_limits"]["depth"]
+        for m in driver.device_catalog() if m["name"] == model
+    )
+
+    for asked, expected in ((low, low), (high, high), (high + 1, high)):
+        sent, skipped = _depth_commands(square, force_hardware=model, depth=asked)
+
+        assert sent == ([f"TF{expected},1"] if able else [])
+        assert skipped == (None if able else "this cutter cannot adjust the blade")
+
+
+@pytest.mark.parametrize(
+    "model", [m["name"] for m in driver.device_catalog()]
+)
+def test_the_blade_is_left_alone_unless_a_depth_is_chosen(model, square):
+    """The material presets carry a depth of their own. It must not start
+    reaching cutters just because depth can now be sent."""
+    assert _depth_commands(square, force_hardware=model) == ([], None)
+
+
+def test_only_tool_holder_1_can_be_adjusted(square):
+    sent, skipped = _depth_commands(
+        square, force_hardware="Silhouette_Cameo4", depth=5, toolholder=2
+    )
+
+    assert sent == []
+    assert "tool holder 1" in skipped
+
+
+@pytest.mark.parametrize("loaded, adjusted", [
+    ("2,0", True),   # AutoBlade
+    ("0,0", True),   # the driver treats an empty holder as fair game
+    ("1,0", False),  # ratchet blade
+    ("7,2", False),  # a pen in holder 1; the AutoBlade is in holder 2
+])
+def test_depth_goes_only_to_an_autoblade(square, monkeypatch, loaded, adjusted):
+    monkeypatch.setattr(
+        jobs.driver.SilhouetteCameo, "get_tool_setup", lambda self: loaded
+    )
+
+    sent, skipped = _depth_commands(
+        square, force_hardware="Silhouette_Cameo4", depth=5
+    )
+
+    assert sent == (["TF5,1"] if adjusted else [])
+    assert skipped == (None if adjusted else "the tool in holder 1 is not an AutoBlade")
+
+
+def test_nothing_is_said_about_depth_with_no_cutter(square):
+    assert _depth_commands(square, depth=5) == ([], None)
+
+
+class FakeCutter:
+    """Stands in for the USB link to an attached, idle Cameo 4."""
+
+    location = "fake"
+
+    def __init__(self):
+        self.received = b""
+
+    def write_bytes(self, data, timeout):
+        self.received += bytes(data)
+        return len(data)
+
+    def read_bytes(self, size, timeout):
+        return b"0\x03"  # "ready", and an empty tool holder
+
+    def close(self):
+        pass
+
+
+def test_a_preview_never_moves_the_blade(square, monkeypatch):
+    """A depth command turns a motor, so look at what actually goes down the
+    wire and not only at the transcript of what would have."""
+    cutter = FakeCutter()
+
+    class Attached(jobs.driver.SilhouetteCameo):
+        def __init__(self, *args, **kwargs):
+            dry_run = kwargs.get("dry_run", False)
+            kwargs.update(dry_run=True, force_hardware="Silhouette_Cameo4")
+            super().__init__(*args, **kwargs)
+            self.transport, self.dry_run = cutter, dry_run
+
+    monkeypatch.setattr(jobs.driver, "SilhouetteCameo", Attached)
+
+    jobs.run_cut(jobs.CutParams(paths=square, depth=5, dry_run=True))
+    assert b"TF" not in cutter.received
+
+    jobs.run_cut(jobs.CutParams(paths=square, depth=5))
+    assert b"TF5,1\x03" in cutter.received
