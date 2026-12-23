@@ -111,11 +111,12 @@ jobs:
   # precisely by scripts/check-panel-syntax.js instead, which runs below.
   #
   # So Node here is just the vehicle that runs the suite: 22 because it is the
-  # active LTS, and macOS because the RPC test spawns the real helper process and
-  # that is the platform it does so on for real users.
+  # active LTS. On Linux, because macOS runners can queue for many minutes; the
+  # RPC test still spawns the real helper, and the Python and packaging jobs
+  # cover what is particular to macOS.
   javascript:
     name: JavaScript
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 

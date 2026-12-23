@@ -37,7 +37,8 @@ in for the Python a `.zxp` user brings), Python 3.9 (the documented floor, and
 what macOS itself ships), the JavaScript suite, a packaging check that runs the
 helper out of an unpacked `.zxp`, and shellcheck.
 
-It is macOS-first because that is the only platform the plugin runs on. Node is
+It is macOS-first because that is what the plugin is supported on. The
+JavaScript suite runs on Linux, where runners are much quicker to start. Node is
 tested on one version only — the panel never runs on it, so compatibility with
 real hosts is enforced by `scripts/check-panel-syntax.js` instead. See the
 runtime section below.
