@@ -9,6 +9,14 @@ alters **what bytes reach the machine**.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Art parked outside the artboard was being cut.** With nothing selected, the
+  extractor walked every object in the document, and a cutter's media is usually
+  wider than the artboard. *Changes what reaches the machine: with nothing
+  selected, shapes wholly outside the artboard are now left out and reported. A
+  selection is cut as before.*
+
 ## [0.1.0] — 2026-08-03
 
 First release. Not yet tested against a physical cutter.

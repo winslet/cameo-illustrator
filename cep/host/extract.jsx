@@ -254,6 +254,36 @@ var CameoExtract = (function () {
     }
   };
 
+  // ---- artboard filter --------------------------------------------------
+
+  /*
+   * Split polylines into those that touch the artboard and those wholly off it.
+   *
+   * doc.pageItems includes scrap art parked on the pasteboard. The cutter's
+   * media is usually wider than the artboard, so anything parked to the right
+   * of it would really be cut. Paths that only partly overlap are kept whole.
+   */
+  function onArtboard(paths, widthMm, heightMm) {
+    var slack = 0.01; // a path lying exactly on an edge counts as on it
+    var kept = [];
+    for (var i = 0; i < paths.length; i++) {
+      var path = paths[i];
+      var minX = path[0][0], maxX = path[0][0];
+      var minY = path[0][1], maxY = path[0][1];
+      for (var j = 1; j < path.length; j++) {
+        if (path[j][0] < minX) minX = path[j][0];
+        if (path[j][0] > maxX) maxX = path[j][0];
+        if (path[j][1] < minY) minY = path[j][1];
+        if (path[j][1] > maxY) maxY = path[j][1];
+      }
+      if (maxX >= -slack && minX <= widthMm + slack &&
+          maxY >= -slack && minY <= heightMm + slack) {
+        kept.push(path);
+      }
+    }
+    return kept;
+  }
+
   // ---- entry point -----------------------------------------------------
 
   function collect(options) {
@@ -304,6 +334,16 @@ var CameoExtract = (function () {
         // per entry point is enough and avoids re-walking for every nested path.
         if (inHiddenOrLockedContainer(source[i])) continue;
         collector.visit(source[i]);
+      }
+
+      // A selection is explicit, so only the "whole artboard" case is filtered.
+      if (!usedSelection) {
+        var kept = onArtboard(collector.paths, widthMm, heightMm);
+        for (var d = kept.length; d < collector.paths.length; d++) {
+          collector.warn("off_artboard",
+            "Paths outside the artboard were left out. Select them to cut them.");
+        }
+        collector.paths = kept;
       }
 
       var pointCount = 0;
@@ -380,6 +420,7 @@ var CameoExtract = (function () {
     serialise: serialise,
     pathToPolyline: pathToPolyline,
     makeMapper: makeMapper,
+    onArtboard: onArtboard,
     // Exported for tests: this cannot be exercised without Illustrator
     // otherwise, and getting it wrong sends hidden artwork to the cutter.
     inHiddenOrLockedContainer: inHiddenOrLockedContainer
