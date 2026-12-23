@@ -25,7 +25,10 @@ def test_points_match_exactly(square):
     """At 20 units/mm, coordinates on 0.05mm boundaries must be lossless."""
     _, decoded = _cut(square)
 
-    assert decoded.paths[0] == pytest.approx(square[0])
+    # Point by point: newer pytest refuses approx() on nested sequences.
+    assert len(decoded.paths[0]) == len(square[0])
+    for got, expected in zip(decoded.paths[0], square[0]):
+        assert got == pytest.approx(expected)
 
 
 def test_axes_are_not_transposed():
