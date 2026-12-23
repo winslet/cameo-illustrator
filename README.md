@@ -1,17 +1,18 @@
 <img src="docs/cameo-illustrator-logo.png" width="150">
 
-# Cameo Plugin for Illustrator
+# Cameo Plugin for Illustrator and VectorCraft
 
 Send artwork from Adobe Illustrator or
-[VectorCraft](#vectorcraft) straight to a Silhouette cutting machine - no
-Silhouette Studio round-trip, no export step.
+[VectorCraft](https://getartcraft.com/apps/vectorcraft) straight to a Silhouette
+cutting machine - no Silhouette Studio round-trip, no export step.
 
 <img src="docs/screenshot-1.png" width="300"> <img src="docs/screenshot-2.png" width="300">
 
 > **Status: Help needed to test with real hardware.** The full pipeline works end to end in simulation and
 > is covered by tests, but it has not yet been run against a physical cutter.
 > Treat the first real cut as a calibration exercise — see
-> [Before your first real cut](#before-your-first-real-cut).
+> [Before your first real cut](#before-your-first-real-cut). VectorCraft support
+> has been tried against VectorCraft 0.27.0 on Linux, not yet on a Mac.
 
 [![CI](https://github.com/winslet/cameo-illustrator/actions/workflows/ci.yml/badge.svg)](https://github.com/winslet/cameo-illustrator/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/winslet/cameo-illustrator?include_prereleases&sort=semver)](https://github.com/winslet/cameo-illustrator/releases)
@@ -20,7 +21,8 @@ Silhouette Studio round-trip, no export step.
 
 ## Key features
 
-- **Cut straight from Illustrator.** No exporting, no Studio round-trip.
+- **Cut straight from Illustrator or VectorCraft.** No exporting, no Studio
+  round-trip.
 - **19 machines supported** — Cameo 1–5 (including Plus, Pro and Alpha),
   Cameo Pro MK-II, Portrait 1–4, Craft Robo and Silhouette SD. See
   [Supported devices](#supported-devices).
@@ -30,8 +32,8 @@ Silhouette Studio round-trip, no export step.
 - **Material presets from the driver's own table** — picking a material sets
   pressure, speed and blade depth on the machine, and the swatch shows the blade
   cap Silhouette recommends.
-- **Your artwork is never modified.** Text is outlined automatically on a
-  temporary duplicate.
+- **Your artwork is never modified**, and you don't need to outline your text
+  first.
 - **Nothing is silently dropped.** Anything that can't be cut is listed in the
   panel rather than quietly skipped, and *Send* stops to warn you if part of the
   design is outside the cutting area.
@@ -49,16 +51,49 @@ Silhouette Studio round-trip, no export step.
 
 ## Installing
 
-Grab the `.zxp` extension from the
-[latest release](https://github.com/winslet/cameo-illustrator/releases), then
-install it with a ZXP installer such as [ZXP Installer](https://zxpinstaller.com)
-and restart Illustrator completely.
+Both need macOS 11 or newer and any Python 3.9+ on your Mac.
+
+### Illustrator
+
+Needs Illustrator 2020 (24.0) or newer.
+
+1. Download the `.zxp` extension from the
+   [latest release](https://github.com/winslet/cameo-illustrator/releases).
+2. Install it with a ZXP installer such as
+   [ZXP Installer](https://zxpinstaller.com).
+3. Quit Illustrator completely, reopen it, and choose
+   **Window → Extensions → Send to Silhouette**.
 
 Full step-by-step instructions, including troubleshooting and uninstalling, are
-in **[INSTALL.md](INSTALL.md)**.
+in **[INSTALL.md](INSTALL.md)**. Everything else the panel needs is inside the
+`.zxp`.
 
-**Requirements:** macOS 11 or newer, Adobe Illustrator 2020 (24.0) or newer, and
-any Python 3.9+ on your Mac. Everything else is inside the `.zxp`.
+### VectorCraft
+
+Needs VectorCraft 0.26 or newer and a current web browser. VectorCraft has no
+extension panels, so the same panel opens in your browser and reads the drawing
+from the running app.
+
+1. Get the helper. Releases after 0.1.0 include
+   `cameo-vectorcraft-<version>.zip`: download it from the
+   [latest release](https://github.com/winslet/cameo-illustrator/releases) and
+   unzip it. Until there is one, run it from a checkout:
+
+   ```bash
+   git clone https://github.com/winslet/cameo-illustrator.git
+   cd cameo-illustrator
+   scripts/vendor-pydeps.sh
+   ```
+
+2. In VectorCraft, open **Edit → Preferences → AI Integrations** and turn on
+   **Let AI agents use this window**. It is off until you turn it on — see
+   [what that setting allows](#what-that-setting-allows).
+3. Open your drawing, then double-click **Send to Silhouette.command** (in a
+   checkout, `vectorcraft/send-to-silhouette.command`). If macOS blocks it the
+   first time, allow it under **System Settings → Privacy & Security** (on macOS
+   14 and older, right-click the file and choose **Open**).
+4. A Terminal window opens, which is the helper, and the panel opens in your
+   browser. Closing the panel's tab stops both.
 
 ## How to use
 
@@ -79,12 +114,11 @@ Tick **Mirror** for heat-transfer vinyl, which is cut face down and back to fron
 
 ### What gets cut
 
-Paths, compound paths and groups cut directly. Text is outlined automatically (on
-a temporary duplicate — **your artwork is never modified**). Guides are skipped,
-as is anything hidden or locked — including artwork that only inherits that state
-from a hidden or locked **layer**, which Illustrator does not mark on the items
-themselves. With nothing selected, shapes parked entirely outside the artboard are
-left out too; select them to cut them.
+Paths, compound paths and groups cut directly, and text is outlined for you.
+Guides are skipped, as is anything hidden or locked — including artwork that only
+inherits that state from a hidden or locked **layer**. With nothing selected,
+shapes parked entirely outside the artboard are left out too; select them to cut
+them.
 
 Placed images, symbols, blends and envelopes cannot be cut and are reported in the
 panel rather than silently dropped. Expand them first (**Object → Expand**).
@@ -106,27 +140,7 @@ physical media margins, which differ per model — an original Cameo shifts 9 mm
 across, the Cameo 5 family 6 mm the other way. The panel tells you when your model
 does this, and the Offset X and Y fields correct it.
 
-## VectorCraft
-
-[VectorCraft](https://getartcraft.com/apps/vectorcraft) has no extension panels,
-so the same panel opens in your web browser and reads the drawing from the
-running app. It needs VectorCraft 0.26 or newer.
-
-VectorCraft also has its own **File → Cut…**, which is the one to use for print
-and cut or for another brand of cutter. This panel is for cutting through the
-inkscape-silhouette driver, with its material presets, matless cutting and a
-preview decoded from the command stream; it also outlines your text for you.
-
-1. Download `cameo-vectorcraft-<version>.zip` from the
-   [latest release](https://github.com/winslet/cameo-illustrator/releases) and
-   unzip it.
-2. In VectorCraft, open **Edit → Preferences → AI Integrations** and turn on
-   **Let AI agents use this window**. It is off until you turn it on.
-3. Open your drawing, then double-click **Send to Silhouette.command**. If macOS
-   blocks it the first time, allow it under **System Settings → Privacy &
-   Security** (on macOS 14 and older, right-click the file and choose **Open**).
-4. A Terminal window opens, which is the helper, and the panel opens in your
-   browser. Closing the panel's tab stops both.
+## Differences in VectorCraft
 
 It cuts by the same rules as in Illustrator, with these differences:
 
@@ -136,11 +150,20 @@ It cuts by the same rules as in Illustrator, with these differences:
 - Compound shapes have to be expanded first, like other live objects.
 - Print and cut registration marks are not searched for.
 
-**What that setting allows.** It is VectorCraft's door for AI agents: while it is
+VectorCraft also has its own **File → Cut…**, which is the one to use for print
+and cut or for another brand of cutter. This panel is for cutting through the
+inkscape-silhouette driver, with its material presets, matless cutting and a
+preview decoded from the command stream; it also outlines your text for you.
+
+### What that setting allows
+
+**Let AI agents use this window** is VectorCraft's door for AI agents: while it is
 on, any program running as you can find VectorCraft's token and drive the open
 window. Turn it off afterwards if that matters to you. The panel's own server
 answers only on this computer (127.0.0.1), needs a secret made fresh at each
 start, and stops when you close the tab.
+
+### Portable VectorCraft and Linux
 
 A portable VectorCraft keeps its settings beside the app: start the helper with
 `--settings-dir /path/to/VectorCraftData`. On Linux, run
@@ -187,12 +210,15 @@ means the driver does not carry a width for that model.
 
 ## Limitations
 
-- **macOS only for now.** The transport layer is structured for Windows, but
-  Windows needs care: the usual approach there replaces the driver with Zadig,
-  which breaks Silhouette Studio until reverted. The better path is to talk
-  through `usbprint.sys` directly, avoiding the swap — designed for, not built.
+- **macOS only for now** (VectorCraft on Linux is
+  [untested](#portable-vectorcraft-and-linux)). The transport layer is structured
+  for Windows, but Windows needs care: the usual approach there replaces the
+  driver with Zadig, which breaks Silhouette Studio until reverted. The better
+  path is to talk through `usbprint.sys` directly, avoiding the swap — designed
+  for, not built.
 - **No Print & Cut.** Registration-mark sensing is supported by the underlying
-  driver but not yet wired up in the panel.
+  driver but not yet wired up in the panel. VectorCraft users can use its own
+  **File → Cut…** for that.
 - **No Bluetooth.** The driver supports it on Linux and Windows; macOS lacks the
   Python RFCOMM socket support it relies on.
 
