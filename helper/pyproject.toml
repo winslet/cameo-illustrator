@@ -1,6 +1,6 @@
 [project]
 name = "cameo-helper"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local helper that drives Silhouette cutters for the Illustrator panel"
 # 3.9 is deliberate, not accidental: it is what macOS itself ships with the
 # Command Line Tools, so many users need install nothing at all. The runtime is

@@ -9,6 +9,8 @@ alters **what bytes reach the machine**.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-24
+
 ### Added
 
 - **VectorCraft support.** The same panel, served to your browser by a helper
@@ -104,5 +106,6 @@ First release. Not yet tested against a physical cutter.
 - No Print & Cut registration marks, and no Bluetooth.
 - Clipping masks are ignored — everything inside a clipped group is cut.
 
-[Unreleased]: https://github.com/winslet/cameo-illustrator/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/winslet/cameo-illustrator/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/winslet/cameo-illustrator/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/winslet/cameo-illustrator/releases/tag/v0.1.0
