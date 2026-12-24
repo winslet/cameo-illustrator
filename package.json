@@ -1,6 +1,6 @@
 {
   "name": "cameo-illustrator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Send designs from Adobe Illustrator to a Silhouette cutter",
   "license": "GPL-2.0-only",
   "private": true,

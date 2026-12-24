@@ -10,11 +10,11 @@
 -->
 <ExtensionManifest Version="9.0"
                    ExtensionBundleId="com.samwinslet.cameo-illustrator"
-                   ExtensionBundleVersion="0.1.0"
+                   ExtensionBundleVersion="0.2.0"
                    ExtensionBundleName="Cameo for Illustrator"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.samwinslet.cameo-illustrator.panel" Version="0.1.0"/>
+    <Extension Id="com.samwinslet.cameo-illustrator.panel" Version="0.2.0"/>
   </ExtensionList>
 
   <ExecutionEnvironment>
